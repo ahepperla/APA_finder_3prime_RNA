@@ -760,7 +760,9 @@ For each PAC, record:
 - strand-oriented upstream and downstream sequence;
 - every recognized upstream PAS motif, its position, and motif class;
 - one primary PAS motif selected by catalog priority and expected position;
-- downstream A fraction and longest A run;
+- downstream A fraction and longest A run, past the coordinate;
+- an internal-priming flag, and the positions behind it
+  (`internal_priming_coordinates`);
 - same-strand known-PAC matches;
 - gene assignment (`gene_id`, `gene_name`), with `ambiguous_gene_assignment`
   marking a PAC assigned to several genes, but no transcript assignment;
@@ -774,6 +776,15 @@ For each PAC, record:
 
 Internal-priming evidence is a flag by default, not an automatic exclusion.
 Strict filtering may be exposed as an optional parameter.
+- **The rule:** a PAC is flagged when the `internal_priming_window` (20 nt)
+  past its coordinate holds a run of more than `internal_priming_max_a_run`
+  (6) A's, or is more than `internal_priming_max_a_fraction` (0.6) A.
+- **Proximal-tag PACs:** the coordinate is an estimate on the discovery grid,
+  and the reads of every merged peak count toward the PAC. So the check runs
+  past each merged peak, and a run of A's counts up to half of
+  `proximal_bin_size` beyond the window (32 nt at the defaults): each peak is
+  rounded to the grid, so the sites it stands for can lie up to half a bin
+  past it (2026-10-05 decision).
 
 Assign genes in this order:
 

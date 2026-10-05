@@ -383,13 +383,13 @@
           "type": "integer",
           "minimum": 1,
           "default": 20,
-          "description": "Genomic window (nt) downstream of a PAC checked for internal priming."
+          "description": "Genomic window (nt) downstream of a PAC checked for internal priming: past an exact-boundary PAC's coordinate, or past each merged peak of a proximal-tag PAC."
         },
         "internal_priming_max_a_run": {
           "type": "integer",
           "minimum": 0,
           "default": 6,
-          "description": "Longest A run in that window before a PAC is flagged as possible internal priming."
+          "description": "Longest A run in that window before a PAC is flagged as possible internal priming. For a proximal-tag PAC, a run counts up to half of proximal_bin_size farther past the window."
         },
         "internal_priming_max_a_fraction": {
           "type": "number",

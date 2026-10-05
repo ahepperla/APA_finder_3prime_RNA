@@ -8,6 +8,74 @@ with the project lead's approval.
 
 Entry format: a dated heading, a status line, the decision, and the reason.
 
+## 2026-10-05: Internal priming is checked at every merged peak of a proximal-tag PAC
+
+Status: accepted (project lead)
+
+The lead found many `downstream_gain` sites on SINEs without an
+internal-priming flag. Ccdc166's downstream site is one: an 18-A run starts
+at the 20th base past its coordinate, so the 20-nt window held one of its A's.
+A proximal-tag coordinate is an estimate on the 25-nt discovery grid, and the
+reads of all of a PAC's merged peaks count toward it, so a fixed window at the
+coordinate misses runs a little past it, or past another peak.
+
+**Decision** (version 0.11.0)
+- **Proximal-tag PACs:** checked past each merged peak. A peak is A-rich when
+  the `internal_priming_window` (20 nt) past it is more than
+  `internal_priming_max_a_fraction` A, or when the window plus half of
+  `proximal_bin_size` (32 nt) holds a run of more than
+  `internal_priming_max_a_run` A's. Each peak is rounded to the 25-nt grid,
+  so the sites it stands for can lie up to half a bin past it. The reach
+  therefore comes from existing parameters, not a new one.
+- **Exact-boundary PACs:** today's rule, at the coordinate, which is the
+  reads' end.
+- **The atlas:** gains `internal_priming_coordinates`, the positions that set
+  the flag. Its new column reseeds every run's statistics.
+- **The diagnostic:** the script used for the evidence below stays out of
+  the repo, at the lead's choice.
+
+**Evidence**, from the lead's Plasmidsaurus run of cortical neurons
+(AS_NT_CR8, AS_CDK12_CR8, and AS_NT_PHA, each against its DMSO control):
+- **Setup:** recomputing the current rule on UCSC mm39 reproduced the run's
+  flag for all 285,411 PACs on shared contigs.
+- **Downstream losses look real:** 76–79% of their sites carry AATAAA or
+  ATTAAA, 6–7% have a run of 7 A's within 150 nt, and most of their genes
+  also have `intronic_gain`.
+- **Downstream gains carry the priming signature:** 30–50% carry a poly(A)
+  signal, 31–36% have an A-run within 150 nt, and 38–45% lie near a
+  sense-oriented SINE.
+- **Sham positions** (each PAC's peaks moved 1 kb along its strand): the
+  current rule flags intronic PACs 26 times as often as chance (31.5% against
+  1.2%), and the new rule 8 times as often (45.7% against 5.6%).
+- **Real sites:** the new rule flags 3.4% of unflagged last-exon PACs with a
+  poly(A) signal.
+- **Held out:** the reach was first tried at 30 nt on AS_NT_CR8. In the two
+  other comparisons, going from 20 to 30 nt still added 6–8 points of
+  downstream-gain sites against 1 point of real sites.
+
+**Expected effects on that run**
+- **Flagged shares:** last-exon PACs from 9.5% to 14.8%, intronic PACs from
+  31.5% to 45.7%, and downstream PACs from 23.8% to 34.4%.
+- **Confident patterns that take the suffix:**
+  - `intronic_gain`: 443 of 1,373 genes in AS_NT_CR8, 412 of 1,292 in
+    AS_CDK12_CR8, and 95 of 941 in AS_NT_PHA;
+  - `downstream_gain`: 61, 63, and 7 genes;
+  - `downstream_loss`: 12, 11, and 6 genes.
+
+**Options not chosen**
+- **The coordinate alone, with the 32-nt reach:** 0.3% of real sites flagged,
+  but most priming-like gains kept confident.
+- **Every merged peak with the 20-nt window only:** misses Ccdc166.
+- **A report-only column:** no flag changes.
+- **Scanning each PAC's whole 315-nt region:** flagged 35% of real sites.
+
+**Why:** the flag marks reads that could come from priming on the genome, so
+it should look where the reads end. The flag still removes nothing:
+- flagged PACs are tested;
+- their gains and losses become candidates;
+- with `potential_internal_priming_withheld_calls`, those still count toward
+  the `_potential_internal_priming` patterns.
+
 ## 2026-10-04: Usage past a gene's annotated end gets its own APA patterns
 
 Status: accepted (project lead)

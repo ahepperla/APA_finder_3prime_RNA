@@ -36,6 +36,7 @@ ATLAS_COLUMNS = [
     "known_pac_coordinates",
     "known_rescue_only",
     "internal_priming_flag",
+    "internal_priming_coordinates",
     "downstream_a_fraction",
     "downstream_longest_a_run",
     "primary_pas_motif",
@@ -140,10 +141,19 @@ def annotate_candidates(
     known_sites: KnownSiteIndex | None = None,
     known_match_radius: int = 12,
     motif_catalog: tuple[tuple[str, str, int], ...] = DEFAULT_MOTIFS,
+    *,
+    proximal_bin_size: int,
 ) -> list[dict[str, object]]:
     known_sites = known_sites or KnownSiteIndex()
     feature_index = FeatureIndex(features)
     names = gene_name_map(features)
+    # An exact-boundary PAC's coordinate is its reads' end. A proximal-tag
+    # PAC merges peaks of its reads' calibrated signal, each rounded to the
+    # discovery grid, so the sites a peak stands for can lie up to half a bin
+    # past it. Every peak is checked, and an A run that far past the window
+    # still counts.
+    proximal = endpoint_model == "proximal_tag"
+    run_window = internal_priming_window + (proximal_bin_size // 2 if proximal else 0)
     fasta = pysam.FastaFile(str(fasta_path))
     rows: list[dict[str, object]] = []
     try:
@@ -191,10 +201,22 @@ def annotate_candidates(
             primary = choose_primary_motif(motif_matches)
             longest_a = longest_run(downstream, "A")
             a_fraction = downstream.count("A") / len(downstream) if downstream else 0.0
-            internal_priming = (
-                longest_a > internal_priming_max_a_run
-                or a_fraction > internal_priming_max_a_fraction
+            peaks = (
+                sorted({candidate.coordinate, *candidate.member_coordinates})
+                if proximal
+                else [candidate.coordinate]
             )
+            primed = internal_priming_peaks(
+                fasta,
+                candidate.contig,
+                candidate.strand,
+                peaks,
+                internal_priming_window,
+                run_window,
+                internal_priming_max_a_run,
+                internal_priming_max_a_fraction,
+            )
+            internal_priming = bool(primed)
             known_matches = known_sites.matches(
                 candidate.contig,
                 candidate.strand,
@@ -263,6 +285,7 @@ def annotate_candidates(
                     "downstream_a_fraction": round(a_fraction, 6),
                     "downstream_longest_a_run": longest_a,
                     "internal_priming_flag": internal_priming,
+                    "internal_priming_coordinates": ",".join(map(str, primed)),
                     "confidence": confidence_tier(
                         candidate, ambiguous, internal_priming, bool(known_matches)
                     ),
@@ -272,6 +295,31 @@ def annotate_candidates(
         fasta.close()
     add_proximal_distal_ranks(rows)
     return rows
+
+
+def internal_priming_peaks(
+    fasta: pysam.FastaFile,
+    contig: str,
+    strand: str,
+    peaks: Iterable[int],
+    window: int,
+    run_window: int,
+    max_a_run: int,
+    max_a_fraction: float,
+) -> list[int]:
+    """The peaks where the genome just downstream could have primed oligo-dT:
+    the window past the peak is more than max_a_fraction A, or the run_window
+    past it holds a run of more than max_a_run A's."""
+    primed = []
+    for peak in peaks:
+        sequence = oriented_interval_sequence(
+            fasta, contig, strand, peak, 0, max(window, run_window), upstream=False
+        )
+        near = sequence[:window]
+        fraction = near.count("A") / len(near) if near else 0.0
+        if longest_run(sequence[:run_window], "A") > max_a_run or fraction > max_a_fraction:
+            primed.append(peak)
+    return primed
 
 
 def browser_interval(candidate: PacCandidate, endpoint_model: str) -> tuple[int, int]:

@@ -394,6 +394,10 @@ threshold, `min_abs_delta_pau`, so PAC calls can take a smaller change.
 - **Potential internal priming:** oligo-dT can prime on a genomic A-run, so a
   flagged PAC's change may mark more RNA over the A-run rather than a new
   cleavage site. 3′ tags can't tell the two apart.
+  - A PAC is flagged when the 20 nt past its coordinate hold a run of 7 or
+    more A's or are more than 60% A. A proximal-tag PAC's coordinate is only
+    an estimate, so it is checked past each of its merged peaks, and a run
+    counts up to half a discovery bin (12 nt) farther.
   - A pattern that only flagged PACs support takes the
     `_potential_internal_priming` suffix and comes after every pattern
     without it. A gene has at most one form of each pattern.
@@ -871,6 +875,19 @@ finished steps from it.
     - A concordance figure one panel wide, as with two comparisons, breaks its
       subtitle and axis titles into shorter lines and is 3/8 inch taller, so
       its text stays on the page.
+  - **Version 0.11.0** checks a proximal-tag PAC for internal priming past
+    each of its merged peaks, and lets a run of A's count up to half a
+    discovery bin past the 20-nt window. Exact-boundary flags are unchanged.
+    - Proximal-tag results move. In one Plasmidsaurus data set, the flagged
+      share of intronic PACs rose from 32% to 46%, of PACs downstream of
+      genes from 24% to 34%, and of last-exon PACs from 10% to 15%. About 3%
+      of last-exon PACs with a poly(A) signal were newly flagged.
+    - Flagged PACs are still tested. Their gains and losses become candidates,
+      and the patterns they alone support take the
+      `_potential_internal_priming` suffix.
+    - The atlas gains `internal_priming_coordinates`, which reseeds the
+      statistics of every run. A rerun starts from discovery; alignments are
+      not read again.
 
 ## Troubleshooting
 

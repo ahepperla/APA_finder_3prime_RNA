@@ -1025,6 +1025,7 @@ def command_annotate(args: argparse.Namespace) -> None:
         known,
         int(params["known_pac_match_radius"]),
         load_motif_catalog(params.get("pas_motif_catalog")),
+        proximal_bin_size=int(params["proximal_bin_size"]),
     )
     write_tsv(rows, args.metadata, ATLAS_COLUMNS)
     _write_bed(rows, args.bed)

@@ -54,6 +54,7 @@ def test_motif_position_and_minus_strand_annotation(tmp_path: Path) -> None:
         20,
         6,
         0.6,
+        proximal_bin_size=25,
     )
     assert rows[0]["gene_id"] == "plus"
     assert rows[0]["gene_name"] == "Plus"
@@ -69,6 +70,86 @@ def test_motif_position_and_minus_strand_annotation(tmp_path: Path) -> None:
     assert rows[0]["best_supporting_condition"] == ""
     assert rows[1]["primary_pas_motif_rna"] == "AAUAAA"
     assert rows[1]["gene_id"] == "minus"
+
+
+def test_proximal_tag_internal_priming_checks_every_merged_peak(tmp_path: Path) -> None:
+    # A C-only genome with A-rich stretches placed relative to each PAC. Plus
+    # strand positions count up from a peak; a minus-strand A is a T here.
+    sequence = list("C" * 3500)
+    sequence[0:10] = list("T" * 10)  # 7: 10 A's just past 10 on the minus strand
+    sequence[224:236] = list("A" * 12)  # 1: a run starting 25 nt past 200
+    sequence[739:751] = list("A" * 12)  # 2: a run starting 40 nt past 700
+    sequence[1152:1162] = list("A" * 10)  # 3: past merged peak 1150, before 1200
+    sequence[1764:1776] = list("T" * 12)  # 4: 25 nt past 1800 on the minus strand
+    sequence[2275:2295] = list("AAAAAACAAAAAACAAAAAA")  # 5: 90% A, no run of 7
+    sequence[2602:2612] = list("A" * 10)  # an exact PAC's run at 3 nt past 2600
+    sequence[3052:3062] = list("A" * 10)  # 8: runs past both of 3100's peaks
+    sequence[3102:3112] = list("A" * 10)
+    fasta = tmp_path / "genome.fa"
+    fasta.write_text(">chr1\n" + "".join(sequence) + "\n")
+    pysam.faidx(str(fasta))
+
+    def proximal(strand: str, coordinate: int, members: tuple[int, ...]) -> PacCandidate:
+        return PacCandidate(
+            "chr1", strand, coordinate, 10, 2, 6, members,
+            region_start=max(0, coordinate - 150), region_end=coordinate + 165,
+            resolution_nt=315,
+        )
+
+    def annotate(candidates: list[PacCandidate], endpoint_model: str) -> dict[int, dict]:
+        rows = annotate_candidates(
+            candidates, [], fasta, "test", endpoint_model, "read_3p",
+            100, 50, 5, 35, 10, 20, 6, 0.6, proximal_bin_size=25,
+        )
+        return {row["coordinate"]: row for row in rows}
+
+    rows = annotate(
+        [
+            proximal("+", 200, (200,)),
+            proximal("+", 700, (700,)),
+            proximal("+", 1200, (1150, 1200)),
+            proximal("-", 1800, (1800,)),
+            proximal("+", 2300, (2275, 2300)),
+            proximal("-", 10, (10,)),
+            proximal("+", 3100, (3050, 3100)),
+        ],
+        "proximal_tag",
+    )
+    flagged = {
+        coordinate: (row["internal_priming_flag"], row["internal_priming_coordinates"])
+        for coordinate, row in rows.items()
+    }
+    # The run reaches within the window plus half the 25-nt bin, 32 nt, of
+    # the peak, though the coordinate's own 20-nt window holds no A.
+    assert flagged[200] == (True, "200")
+    assert rows[200]["downstream_sequence"] == "C" * 20
+    assert rows[200]["confidence"] == "low"
+    assert flagged[700] == (False, "")
+    # A merged peak is checked as the coordinate is.
+    assert flagged[1200] == (True, "1150")
+    assert flagged[1800] == (True, "1800")
+    assert rows[1800]["downstream_sequence"] == "G" * 20
+    assert flagged[2300] == (True, "2275")
+    # At the contig's start the window is clipped to the bases there are.
+    assert flagged[10] == (True, "10")
+    # Every peak that meets the rule is named, in ascending order.
+    assert flagged[3100] == (True, "3050,3100")
+    # An exact PAC keeps the 20-nt window at its coordinate alone: it ignores
+    # merged positions and the half-bin reach.
+    exact = annotate(
+        [
+            PacCandidate("chr1", "+", 200, 10, 2, 6, (200,)),
+            PacCandidate("chr1", "+", 1200, 10, 2, 6, (1150, 1200)),
+            PacCandidate("chr1", "+", 2600, 10, 2, 6, (2600,)),
+        ],
+        "exact_boundary",
+    )
+    assert exact[200]["internal_priming_flag"] is False
+    assert exact[1200]["internal_priming_flag"] is False
+    assert (exact[2600]["internal_priming_flag"], exact[2600]["internal_priming_coordinates"]) == (
+        True,
+        "2600",
+    )
 
 
 def test_all_motif_matches_are_retained() -> None:
@@ -145,6 +226,7 @@ def test_atlas_gene_names_line_up_with_gene_ids(tmp_path: Path) -> None:
         20,
         6,
         0.6,
+        proximal_bin_size=25,
     )
     assert rows[0]["gene_id"] == "g_a,g_b,g_c"
     assert rows[0]["gene_name"] == "Zeta,Alpha,g_c"

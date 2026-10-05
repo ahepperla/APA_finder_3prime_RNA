@@ -63,9 +63,10 @@ BED files, except `locus`, which is 1-based for genome browsers.
   position with a resolution region (`estimated`), not as a cleavage site.
 - **Internal priming flag**: oligo-dT can prime on an A-rich stretch of the genome instead
   of on a poly(A) tail, which makes a false read end. A PAC is flagged
-  (`internal_priming_flag`) when the genome just downstream of it is A-rich. Flagged PACs
-  are low confidence: they are counted and tested, and can increase or decrease in usage,
-  but are never called gained or lost.
+  (`internal_priming_flag`) when the genome just downstream of it is A-rich: past an
+  exact-boundary PAC's coordinate, or past any merged peak of a proximal-tag PAC. Flagged
+  PACs are low confidence: they are counted and tested, and can increase or decrease in
+  usage, but are never called gained or lost.
 - **Exploratory comparison**: a condition with fewer than min_replicates_per_condition
   (default 2) samples stops the run, unless insufficient_replicates_policy is `warn`
   (default `error`). The run then goes on, every comparison in a family that includes
@@ -156,8 +157,9 @@ annotation. The PACs of every other table come from here.
 | `known_pac` | `True` when a PAC in the known_pacs BED file lies on the same strand within known_pac_match_radius (default 12 nt) of the coordinate; always `False` without that file. |
 | `known_pac_coordinates` | Those known PACs' positions, comma-separated and zero-based (the 3' edge of each BED record); empty when none. |
 | `known_rescue_only` | `True` for a PAC kept only by the relaxed known-PAC rule (candidate_status `known_rescue_only`); the primary motif and k-mer analyses leave these PACs out. |
-| `internal_priming_flag` | `True` when the genome just downstream could have primed oligo-dT: in the internal_priming_window (default 20 nt), a run of A longer than internal_priming_max_a_run (default 6) or an A share above internal_priming_max_a_fraction (default 0.6). Flagged PACs are low confidence and are never called gained or lost. |
-| `downstream_a_fraction` | Share of A bases in that downstream window (`downstream_sequence`), from 0 to 1. |
+| `internal_priming_flag` | `True` when the genome just downstream could have primed oligo-dT: in the internal_priming_window (default 20 nt) past the coordinate, a run of A longer than internal_priming_max_a_run (default 6) or an A share above internal_priming_max_a_fraction (default 0.6). A proximal-tag PAC is checked past each of its merged peaks (`merged_candidate_coordinates`), and there a run counts up to half of proximal_bin_size (default 25, so 12 nt) beyond the window: each peak is rounded to the discovery grid, so the sites it stands for can lie up to half a bin past it. Flagged PACs are low confidence and are never called gained or lost. |
+| `internal_priming_coordinates` | Where that check found A-rich sequence, comma-separated and zero-based: the coordinate, or the merged peaks of a proximal-tag PAC. Empty when the PAC is not flagged. |
+| `downstream_a_fraction` | Share of A bases in the internal_priming_window just past the coordinate (`downstream_sequence`), from 0 to 1. |
 | `downstream_longest_a_run` | Longest run of consecutive A bases in that window, in nt. |
 | `primary_pas_motif` | The chosen poly(A) signal (PAS) hexamer upstream of the PAC, in DNA letters (for example `AATAAA`); empty when none was found. It is chosen by catalog priority, then by a position in the core window, then by closeness to 20 nt upstream. |
 | `primary_pas_motif_rna` | The same hexamer in RNA letters (for example `AAUAAA`); `none` when no motif was found. |
@@ -166,7 +168,7 @@ annotation. The PACs of every other table come from here.
 | `primary_motif_in_core` | `True` when that distance lies in the core window where a PAS is expected, pas_core_upstream_near to pas_core_upstream_far (default 10 to 35 nt). |
 | `all_pas_motifs` | Every catalog hexamer found in the scan window, separated by `;`, each as `motif:position:class:in_core` (in_core `1` or `0`), the primary one first. |
 | `upstream_sequence` | The PAS scan window: genomic sequence from pas_scan_upstream_far to pas_scan_upstream_near (default 50 to 5 nt) upstream of the PAC, read 5' to 3' on the PAC's strand. |
-| `downstream_sequence` | The internal_priming_window (default 20 nt) of genomic sequence just downstream of the PAC, read 5' to 3' on the PAC's strand. |
+| `downstream_sequence` | The internal_priming_window (default 20 nt) of genomic sequence just downstream of the PAC's coordinate, read 5' to 3' on the PAC's strand. A proximal-tag PAC can be flagged at a merged peak although this window looks clean. |
 | `fraction_within_2nt` | Share of the PAC's discovery reads that end within 2 nt of its coordinate, near 1 for a sharp site. Exact-boundary PACs only; `0` for proximal-tag PACs. |
 | `width_90` | Width in nt of the central 90% of the PAC's read ends (5th to 95th percentile position), `0` when all end at one position. Exact-boundary PACs only; `0` for proximal-tag PACs. |
 | `local_strand_enrichment` | The PAC's reads divided by the same-strand read ends in the flanking windows from pac_cluster_radius to twice that on each side (at least 1 in the denominator), so higher means a peak that stands out. Exact-boundary PACs only; `0` for proximal-tag PACs. |

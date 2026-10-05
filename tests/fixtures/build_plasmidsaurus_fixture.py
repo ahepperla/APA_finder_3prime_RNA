@@ -13,6 +13,12 @@ their alternative ends out of calibration. Their PACs are 400 nt apart, farther
 than the kernel reaches, and sit on multiples of the 25-nt discovery bin, so
 each read belongs to exactly one PAC.
 
+One PAC is internal priming that only the merged-peak rule sees: an A run
+starts 25 nt past two03's proximal PAC, beyond the 20-nt window at the
+coordinate but within that window plus half a discovery bin. The rest of the
+genome is C apart from the poly(A) signals, so no other PAC is flagged.
+expected_pacs.tsv records which PAC should be.
+
 Two more genes carry reads that discovery must reject, listed in
 expected_rejected.tsv. In one, reads whose short overhang into exon 2 was
 soft-clipped end at exon 1's donor. In the other, reads end inside its exon at
@@ -68,6 +74,10 @@ EXACT_NULL_GENES = (7, 12)
 EXACT_NULL_DEPTHS = (250, 300, 200, 350)
 NULL_TWO_PAC_BASES = [(0.6, 0.4), (0.7, 0.3)]
 NULL_THREE_PAC_BASE = (0.5, 0.3, 0.2)
+# The null gene whose proximal PAC has an A run starting PRIMED_RUN_START nt
+# past it, read on the gene's strand.
+PRIMED_GENE = "two03"
+PRIMED_RUN_START, PRIMED_RUN_LENGTH = 25, 12
 # The artifact genes, on the plus strand after the others. Offsets are from
 # the gene's origin: exon 1's donor, the read pile inside the readthrough
 # gene's exon, and the second, unused end of each gene.
@@ -206,6 +216,16 @@ def write_reference() -> None:
                 sequence[coordinate - 20 : coordinate - 14] = list("AATAAA")
             else:
                 sequence[coordinate + 14 : coordinate + 20] = list("TTTATT")
+        if gene_id == PRIMED_GENE:
+            # Position p past an interbase coordinate is base coordinate + p - 1
+            # on the plus strand and base coordinate - p on the minus strand.
+            proximal = gene["pacs"][-1]
+            if strand == "+":
+                first = proximal + PRIMED_RUN_START - 1
+                sequence[first : first + PRIMED_RUN_LENGTH] = list("A" * PRIMED_RUN_LENGTH)
+            else:
+                last = proximal - PRIMED_RUN_START + 1
+                sequence[last - PRIMED_RUN_LENGTH : last] = list("T" * PRIMED_RUN_LENGTH)
         start, end = origin + 1, origin + GENE_LENGTH
         gtf.append(
             f"{CONTIG}\tfixture\tgene\t{start}\t{end}\t.\t{strand}\t.\t"
@@ -357,18 +377,30 @@ def write_alignment(sample_id: str, sites: dict[tuple[str, int], dict[str, int]]
 
 
 def write_expected(sites: dict[tuple[str, int], dict[str, int]]) -> None:
-    """Designed PACs: gene, design role, rank from distal, and reads per sample."""
+    """Designed PACs: gene, design role, rank from distal, whether internal
+    priming should flag it, and reads per sample."""
     site_details = {
         (gene["strand"], coordinate): (gene["gene_id"], design(gene), rank)
         for gene in gene_layout()
         for rank, coordinate in enumerate(gene["pacs"])
     }
-    header = ["gene_id", "design", "strand", "coordinate", "rank_from_distal", *SAMPLES]
+    primed = {
+        (gene["strand"], gene["pacs"][-1])
+        for gene in gene_layout()
+        if gene["gene_id"] == PRIMED_GENE
+    }
+    header = [
+        "gene_id", "design", "strand", "coordinate", "rank_from_distal", "internal_priming",
+        *SAMPLES,
+    ]
     lines = ["\t".join(header)]
     for strand, coordinate in sorted(sites, key=lambda item: (item[1], item[0])):
         gene_id, role, rank = site_details[(strand, coordinate)]
+        flag = str((strand, coordinate) in primed)
         values = [str(sites[(strand, coordinate)][sample_id]) for sample_id in SAMPLES]
-        lines.append("\t".join([gene_id, role, strand, str(coordinate), str(rank), *values]))
+        lines.append(
+            "\t".join([gene_id, role, strand, str(coordinate), str(rank), flag, *values])
+        )
     (ROOT / "expected_pacs.tsv").write_text("\n".join(lines) + "\n")
     rejected = ["strand\tcoordinate\trejection_reason"]
     rejected += [

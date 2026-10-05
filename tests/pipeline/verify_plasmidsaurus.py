@@ -55,7 +55,10 @@ def main(root: Path) -> None:
 
     # Designed sites sit on the discovery bins, so each representative is its
     # site. A region spans the assay resolution and holds one designed PAC.
-    atlas = pd.read_csv(root / "atlas" / "pacs.v1.metadata.tsv.gz", sep="\t")
+    atlas = pd.read_csv(
+        root / "atlas" / "pacs.v1.metadata.tsv.gz", sep="\t",
+        dtype={"internal_priming_coordinates": str},
+    )
     pacs = expected.merge(
         atlas, on=["strand", "coordinate"], suffixes=("", "_atlas"), validate="one_to_one"
     )
@@ -74,6 +77,17 @@ def main(root: Path) -> None:
             & (expected["coordinate"] < row.end)
         ]
         assert len(inside) == 1, f"{row.pac_id}: region holds {len(inside)} designed PACs"
+
+    # Internal priming is flagged at every merged peak, and an A run counts up
+    # to half a discovery bin past the 20-nt window. Only the designed PAC is
+    # flagged: its run starts 25 nt past its coordinate, so the window at the
+    # coordinate itself has no run of 7 A's.
+    flags = list(pacs["internal_priming_flag"].astype(bool))
+    assert flags == list(pacs["internal_priming"].astype(bool)), "internal-priming flags"
+    primed = pacs[pacs["internal_priming"].astype(bool)].iloc[0]
+    assert str(primed["coordinate"]) in primed["internal_priming_coordinates"].split(",")
+    assert primed["confidence"] == "low", primed["confidence"]
+    assert "A" * 7 not in primed["downstream_sequence"], primed["downstream_sequence"]
 
     # Proximal-tag BED records span the resolution region, not one nucleotide.
     bed = pd.read_csv(
@@ -102,8 +116,20 @@ def main(root: Path) -> None:
     tested = set(pacs.loc[~pacs["design"].isin(["calibration", "artifact_host"]), "pac_id"])
     assert set(tests["pac_id"]) == tested, sorted(set(tests["pac_id"]) ^ tested)
     tests = tests.merge(
-        pacs[["pac_id", "design", "rank_from_distal"]], on="pac_id", validate="one_to_one"
+        pacs[["pac_id", "design", "rank_from_distal", "internal_priming"]],
+        on="pac_id",
+        validate="one_to_one",
     )
+    # The flag removes nothing: the primed PAC is tested, at low confidence.
+    # Its gene changes too little for a call, so no pattern rests on it.
+    primed_test = tests[tests["internal_priming"].astype(bool)]
+    assert len(primed_test) == 1, len(primed_test)
+    assert bool(primed_test["internal_priming_flag"].iloc[0])
+    assert primed_test["confidence"].iloc[0] == "low"
+    genes = pd.read_csv(root / "statistics" / "TreatmentA_vs_DMSO.genes.tsv.gz", sep="\t")
+    patterns = genes.set_index("gene_id")["apa_pattern"]
+    assert patterns[primed_test["gene_id"].iloc[0]] == "none"
+    assert not patterns.str.contains("_potential_internal_priming").any(), set(patterns)
     fraction = params["dm_bootstrap_min_success_fraction"]
     minimum_successes = int(np.ceil(fraction * params["dm_bootstrap_replicates"]))
     # Shifted genes move from 0.75 to 0.25 distal usage in TreatmentA.

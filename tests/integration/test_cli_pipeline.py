@@ -51,6 +51,7 @@ def test_small_exact_boundary_pipeline(tmp_path: Path) -> None:
         20,
         6,
         0.6,
+        proximal_bin_size=25,
     )
     per_sample = {}
     for sample_id in ["c1", "c2", "t1", "t2"]:
