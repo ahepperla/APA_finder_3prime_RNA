@@ -393,14 +393,16 @@ test_case("F-21", "pattern counts give each class its genes with all tested PACs
     gene_row("g4", apa_pattern = "unclassified_change"),
     gene_row("g5", apa_pattern = "none"),
     gene_row("g6", apa_pattern = potential("intronic_gain")),
-    gene_row("g7", apa_pattern = paste0("utr_shortening;", potential("intronic_loss")))
+    gene_row("g7", apa_pattern = paste0("utr_shortening;", potential("intronic_loss"))),
+    gene_row("g8", apa_pattern = "downstream_gain"),
+    gene_row("g9", apa_pattern = paste0("utr_lengthening;", potential("downstream_loss")))
   )
   counts <- figures$pattern_count_table(
     comparisons, list(A_vs_C = genes, B_vs_C = genes[0, , drop = FALSE])
   )
   classes <- c(
     "intronic_gain", "intronic_loss", "alternative_last_exon", "utr_shortening",
-    "utr_lengthening", "unclassified_change"
+    "utr_lengthening", "downstream_gain", "downstream_loss", "unclassified_change"
   )
   check(identical(levels(counts$pattern), classes), "pattern levels.")
   check(identical(levels(counts$support), c("all", "supported", "flagged")), "support levels.")
@@ -408,15 +410,19 @@ test_case("F-21", "pattern counts give each class its genes with all tested PACs
   observed <- stats::setNames(first$count, paste(first$support, first$pattern))
   # With all tested PACs, g6's flagged intronic gain joins g1's and g2's, and
   # g7 counts for both its UTR shortening and its flagged intronic loss.
+  # g8 has downstream_gain, g9 has utr_lengthening and flagged downstream_loss.
   expected <- c(
     "all intronic_gain" = 3L, "all intronic_loss" = 1L, "all alternative_last_exon" = 1L,
-    "all utr_shortening" = 2L, "all utr_lengthening" = 0L, "all unclassified_change" = 1L,
+    "all utr_shortening" = 2L, "all utr_lengthening" = 1L, "all downstream_gain" = 1L,
+    "all downstream_loss" = 1L, "all unclassified_change" = 1L,
     "supported intronic_gain" = 2L, "supported intronic_loss" = 0L,
     "supported alternative_last_exon" = 1L, "supported utr_shortening" = 2L,
-    "supported utr_lengthening" = 0L, "supported unclassified_change" = 1L,
+    "supported utr_lengthening" = 1L, "supported downstream_gain" = 1L,
+    "supported downstream_loss" = 0L, "supported unclassified_change" = 1L,
     "flagged intronic_gain" = 1L, "flagged intronic_loss" = 1L,
     "flagged alternative_last_exon" = 0L, "flagged utr_shortening" = 0L,
-    "flagged utr_lengthening" = 0L
+    "flagged utr_lengthening" = 0L, "flagged downstream_gain" = 0L,
+    "flagged downstream_loss" = 1L
   )
   check(identical(observed, expected), "counts: ", paste(names(observed), observed, sep = "=", collapse = ", "))
   # A gene never has both forms of a pattern, so each all-PACs count is the
@@ -571,7 +577,7 @@ test_case("F-24", "the grid draws at most 50 genes, with untested and multi-patt
   check(nrow(shown) == 50L, "grid genes: ", nrow(shown))
   check(identical(shown$gene_id, ids[-2][1:50]), "the grid genes are not the table's first 50.")
   plot <- figures$plot_pattern_grid(table, comparisons)
-  check(identical(plot$labels$subtitle, "59 genes with a pattern in two or more comparisons; the 50 shared by the most are shown"), "subtitle: ", plot$labels$subtitle)
+  check(identical(plot$labels$subtitle, "59 genes with a pattern in two or more comparisons\nThe 50 shared by the most are shown"), "subtitle: ", plot$labels$subtitle)
   # The caption explains only the marks the grid draws: g01's +, and no *.
   caption <- strsplit(plot$labels$caption, "\n", fixed = TRUE)[[1]]
   check(identical(caption, c("+ Two or more patterns in the comparison; the cell shows the first.", "apa_patterns_by_comparison.tsv.gz has every tested gene's patterns.")), "caption: ", plot$labels$caption)
@@ -944,6 +950,29 @@ draws_outside <- function(plot, width, height) {
   !identical(render(FALSE), render(TRUE))
 }
 
+# The side of a plot's square panels, in inches, on a page of this size: the
+# layout keeps the panels' aspect, so its null units scale by the tighter of
+# the two directions.
+panel_inches <- function(plot, width, height) {
+  grDevices::pdf(NULL, width = width, height = height)
+  on.exit(grDevices::dev.off())
+  g <- ggplot2::ggplotGrob(plot)
+  room <- function(units, convert, size) {
+    nulls <- grid::unitType(units) == "null"
+    (size - sum(convert(units[!nulls], "in", valueOnly = TRUE))) / sum(as.numeric(units[nulls]))
+  }
+  min(room(g$widths, grid::convertWidth, width), room(g$heights, grid::convertHeight, height))
+}
+
+# The length, in inches, of a label's longest line in a theme element's font.
+longest_line_inches <- function(label, element) {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  grid::pushViewport(grid::viewport(gp = grid::gpar(fontsize = element$size, fontfamily = element$family)))
+  lines <- strsplit(label, "\n", fixed = TRUE)[[1]]
+  max(vapply(lines, function(line) grid::convertWidth(grid::stringWidth(line), "in", valueOnly = TRUE), numeric(1)))
+}
+
 test_case("F-40", "the PCA's legend sits beside the panel, in columns, and the figure widens for it", {
   pca <- lead_pca()
   plot <- figures$plot_pau_pca(pca, params)
@@ -1025,6 +1054,44 @@ test_case("F-43", "genes without depth count once each, with the too-low statuse
   check(inherits(stack, "figure_stack"), "not a figure_stack.")
   check(length(stack$plots) == 3L, "plots in stack: ", length(stack$plots))
   check(identical(stack$plots[[2]]$labels$title, "Genes not tested for depth"), "middle plot title: ", stack$plots[[2]]$labels$title)
+})
+
+test_case("F-44", "the shared-pattern grid stays on its page at two comparisons, with long gene names", {
+  # Two comparisons make the narrowest grid, and 40-character names push its
+  # panel right. 60 shared genes draw 50 rows under a two-line subtitle; one
+  # shared gene draws the shortest grid under the whole legend.
+  comparisons <- comparisons_of(c("A_vs_C", "B_vs_C"))
+  ids <- sprintf("g%02d", 1:60)
+  classes <- setdiff(names(figures$APA_CLASSES), "none")
+  genes <- pattern_genes(ids, rep_len(classes, 60), seq(0.001, 0.06, by = 0.001))
+  genes$gene_name <- substr(paste0("ENSMUSG", sprintf("%011d", 1:60), ".", strrep("9", 30)), 1, 40)
+  one <- genes
+  one$apa_pattern[-1] <- "none"
+  for (second in list(genes, one)) {
+    table <- figures$pattern_grid_table(comparisons, list(A_vs_C = genes, B_vs_C = second))
+    drawn <- nrow(figures$grid_genes(table))
+    height <- 2.375 + figures$grid_label_height(comparisons) + 0.125 * drawn
+    plot <- figures$plot_pattern_grid(table, comparisons)
+    check(!draws_outside(plot, 3 + 0.75 * nrow(comparisons), height), "the grid with ", drawn, " genes draws outside its page.")
+  }
+})
+
+test_case("F-45", "a concordance matrix one panel wide stays on its page, with axis titles that fit its panel", {
+  # One pair draws one panel, and the panels stay square, so the matrix sits
+  # in the middle of the page with a short panel beside its y-axis title.
+  comparisons <- comparisons_of(c("AS_CDK12_13_DMSO_vs_AS_NT_DMSO", "AS_CDK12_13_PHA_vs_AS_CDK12_13_DMSO"))
+  pairs <- figures$concordance_pairs(comparisons)
+  tables <- stats::setNames(rep(list(pac_table(
+    pac_row("p1", "g1", control = 0.2, treatment = 0.4), pac_row("p2", "g1", control = 0.8, treatment = 0.6)
+  )), 2), comparisons$stem)
+  data <- figures$concordance_data(pairs, tables)
+  summary <- figures$concordance_summary(pairs, data)
+  plot <- figures$plot_concordance(data, pairs, summary, nrow(pairs), comparisons)
+  size <- figures$concordance_size(pairs, comparisons)
+  check(!draws_outside(plot, size[["width"]], size[["height"]]), "the one-panel concordance figure draws outside its page.")
+  side <- panel_inches(plot, size[["width"]], size[["height"]])
+  title <- longest_line_inches(plot$labels$y, ggplot2::calc_element("axis.title.y.left", plot$theme))
+  check(title <= side, "the y-axis title, ", round(title, 2), " in, is longer than the panel, ", round(side, 2), " in.")
 })
 
 # ---- Saving -------------------------------------------------------------------
@@ -1192,7 +1259,9 @@ test_case("F-12", "the command line writes every figure and the distal-usage tab
     check(identical(size, c(1300, 500)), stem, " shifts size: ", paste(size, collapse = "x"))
   }
   check(identical(png_size(file.path(directory, "figures", "effect_vs_coverage.png")), c(1500, 800)), "coverage size.")
-  sizes <- list(apa_pattern_grid = c(900, 525), concordance = c(1100, 750),
+  # The two comparisons make one concordance pair: one panel, with room for
+  # its longer subtitle and x-axis title.
+  sizes <- list(apa_pattern_grid = c(900, 525), concordance = c(1100, 825),
     concordance_matrix = c(950, 950), pau_pca = c(1225, 1100))
   for (name in names(sizes)) {
     size <- png_size(file.path(directory, "figures", paste0(name, ".png")))
@@ -1253,6 +1322,15 @@ test_case("F-15", "the figures read only columns the statistics tables have", {
   missing_depth <- setdiff(figures$DEPTH_REQUIRED, model$WITHOUT_DEPTH_COLUMNS)
   check(!length(missing_depth), "not in WITHOUT_DEPTH_COLUMNS: ", paste(missing_depth, collapse = ", "))
   check(identical(figures$DEPTH_STATUSES, model$DEPTH_STATUSES), "the scripts list different depth statuses.")
+  check(
+    identical(setdiff(names(figures$APA_CLASSES), c("unclassified_change", "none")),
+      model$APA_PATTERN_CLASSES),
+    "the figures list different APA patterns: ", paste(names(figures$APA_CLASSES), collapse = ", ")
+  )
+  check(identical(names(figures$APA_COLORS), names(figures$APA_CLASSES)),
+    "APA colors and classes differ.")
+  check(identical(figures$POTENTIAL_INTERNAL_PRIMING, model$POTENTIAL_INTERNAL_PRIMING),
+    "the suffixes differ.")
 })
 
 test_case("F-16", "the figure script is ASCII only", {

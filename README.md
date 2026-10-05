@@ -371,7 +371,8 @@ at the PAC the usage moved to and `decreased_usage` at the one it left. The
 Each `.genes` table's `apa_pattern` says how a gene's usage moved, following
 the usual split between 3′ UTR APA, among tandem sites of a last exon, and
 upstream-region APA, at sites in introns or internal exons (Tian and Manley,
-2017). A gene gets a pattern only when it passes `gene_fdr`, and each pattern
+2017). Usage that moves past the gene's annotated end has patterns of its own.
+A gene gets a pattern only when it passes `gene_fdr`, and each pattern
 needs a confirmed PAC call (`gained`, `increased_usage`, `lost`, or
 `decreased_usage`) on a PAC that is not low confidence. The threshold is
 `apa_pattern_min_change` (default 0.10). It is set apart from the PAC-call
@@ -382,7 +383,8 @@ threshold, `min_abs_delta_pau`, so PAC calls can take a smaller change.
 | `intronic_gain` | The share of the gene's usage at intronic and internal-exon PACs (`delta_intronic_share`) rises by at least the threshold, with a confirmed increase at one of them. This is premature intronic polyadenylation. |
 | `intronic_loss` | That share falls by at least the threshold, with a confirmed decrease at one of them. |
 | `alternative_last_exon` | One last exon gains and another loses at least the threshold of the gene's usage (`last_exon_switch`), each with a confirmed call in that direction. |
-| `utr_shortening`, `utr_lengthening` | In the gene's main last exon, the distal PAC's share of that exon (`delta_utr_distal_share`, the 3′-end counterpart of DaPars' PDUI) falls or rises by at least the threshold. A confirmed call must point the same way: for shortening, an increase at a more proximal PAC or a decrease at the distal one. |
+| `utr_shortening`, `utr_lengthening` | In the gene's main last exon, the distal PAC's share of that exon (`delta_utr_distal_share`, the 3′-end counterpart of DaPars' PDUI) falls or rises by at least the threshold. A confirmed call must point the same way: for shortening, an increase at a more proximal PAC or a decrease at the distal one. Only PACs in the annotated exon count. |
+| `downstream_gain`, `downstream_loss` | The share of the gene's usage at PACs past its annotated end (`downstream_of_gene`; `delta_downstream_share`) rises or falls by at least the threshold, with a confirmed call that way at one of them. The reads can't tell an unannotated longer 3′ UTR from transcription reading through the end, so the pattern names where the usage went, not why. |
 | `..._potential_internal_priming` | A pattern above that holds only once calls on PACs flagged for possible internal priming count, such as `intronic_gain_potential_internal_priming`. |
 | `unclassified_change` | The gene passes `gene_fdr` and has calls, but no pattern applies. |
 | `none` | Anything else. |
@@ -402,10 +404,11 @@ threshold, `min_abs_delta_pau`, so PAC calls can take a smaller change.
     intronic site, can carry the pattern. Set it to `false` to count only
     flagged PACs' confirmed calls.
 - **Shifts into or out of the last exon:** when a gene's usage also moves
-  into or out of its main last exon, every PAC there moves the same way. So
-  only calls in the other direction can show a UTR shift: after an intronic
-  gain, only increases in the last exon count.
-- **The numbers:** the three columns are given for every gene with fitted
+  into or out of its main last exon, from upstream, past the end, or to
+  another last exon, every PAC there moves the same way. So only calls in the
+  other direction can show a UTR shift: after an intronic gain, only
+  increases in the last exon count.
+- **The numbers:** the four columns are given for every gene with fitted
   usage, screened or not, so genes can be ranked by effect size.
   `delta_utr_distal_share` is empty when the main last exon has fewer than 2
   tested PACs, or less than `event_min_treatment_pau` of the gene's usage in
@@ -420,8 +423,8 @@ threshold, `min_abs_delta_pau`, so PAC calls can take a smaller change.
   or `intergenic`.
 - **Last exons:** the atlas column `last_exon_locus` names the last exon of
   each PAC in a terminal exon, as a 1-based locus. Overlapping last exons of a gene's
-  transcripts merge into one. A PAC downstream of a gene belongs to the
-  gene's 3′-most last exon.
+  transcripts merge into one. A PAC downstream of a gene records the gene's
+  3′-most last exon for reference, but patterns keep it out of that exon.
 - **Terminal exons:** a transcript's final exon counts as a terminal exon
   unless:
   - it overlaps an internal exon of another transcript of the gene, as the
@@ -445,13 +448,16 @@ threshold, `min_abs_delta_pau`, so PAC calls can take a smaller change.
   - A single-exon model within a gene, apart from its spliced transcripts,
     isn't a terminal exon even when it lies 3′ of all of them. A PAC in it
     counts as upstream region. Without the model, the PAC would be
-    downstream and join the 3′-most last exon.
+    downstream of the gene.
   - An intronic single-exon model that overlaps a retained-intron
     transcript's final exon is kept. It then forms its own last exon, and
     can give a false `alternative_last_exon`.
 - **Same-direction changes under a shift.** When usage moves into or out of
   the main last exon, a within-exon change in the same direction can't be
   confirmed by a call. It shows only in `delta_utr_distal_share`.
+- **Changes only past the end.** Usage that moves only among PACs past the
+  gene's end leaves the downstream share unchanged, so the gene is
+  `unclassified_change`; its calls and shift still show the change.
 - With three or more PACs in a last exon, losing a middle PAC raises the
   distal share, so the gene reads as `utr_lengthening`.
 - A PAC just past a last exon that is not the gene's 3′-most is `intron`.
@@ -851,6 +857,20 @@ finished steps from it.
     `CONDITION_vs_CONTROL.genes_without_depth.tsv.gz` and in `event_counts`.
   - **Version 0.9.1** adds `min_group_gene_cpm` (default 0, off), an optional
     expression floor for that rule. Results are unchanged at the default.
+  - **Version 0.10.0** gives usage that moves past a gene's annotated end its
+    own APA patterns, `downstream_gain` and `downstream_loss`. Calls and
+    p-values are unchanged.
+    - `downstream_of_gene` PACs no longer join the gene's 3′-most last exon
+      for patterns. Genes labeled `utr_lengthening` or `utr_shortening`
+      because of such a PAC now get a downstream pattern.
+    - The `.genes` tables gain `delta_downstream_share` after
+      `delta_intronic_share`. Scripts that select columns by position need
+      updating.
+    - The shared-pattern grid centers its legend on the figure, in four rows,
+      and wraps its subtitle, so it fits two comparisons with long gene names.
+    - A concordance figure one panel wide, as with two comparisons, breaks its
+      subtitle and axis titles into shorter lines and is 3/8 inch taller, so
+      its text stays on the page.
 
 ## Troubleshooting
 

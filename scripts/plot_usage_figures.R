@@ -68,7 +68,8 @@ POTENTIAL_INTERNAL_PRIMING <- "_potential_internal_priming"
 APA_CLASSES <- c(
   intronic_gain = "Intronic gain", intronic_loss = "Intronic loss",
   alternative_last_exon = "Alternative last exon", utr_shortening = "UTR shortening",
-  utr_lengthening = "UTR lengthening", unclassified_change = "Unclassified change",
+  utr_lengthening = "UTR lengthening", downstream_gain = "Downstream gain",
+  downstream_loss = "Downstream loss", unclassified_change = "Unclassified change",
   none = "No pattern"
 )
 # On the event counts, each gene counts once by its PAC calls: the confirmed
@@ -139,10 +140,12 @@ EVENT_COLORS <- c(
   fewer_active_pacs = "#80CEB9"
 )
 DIRECTION_COLORS <- c(up = COLOR_UP, down = COLOR_DOWN)
+# Downstream gain and loss are indigo and violet: the hues left that
+# colorblind readers can tell from the other patterns and the event colors.
 APA_COLORS <- c(
   intronic_gain = "#8C510A", intronic_loss = "#D8B365", alternative_last_exon = "#762A83",
-  utr_shortening = "#0072B2", utr_lengthening = "#D55E00", unclassified_change = "#555555",
-  none = "grey75"
+  utr_shortening = "#0072B2", utr_lengthening = "#D55E00", downstream_gain = "#3930C6",
+  downstream_loss = "#9B7BEF", unclassified_change = "#555555", none = "grey75"
 )
 # Proximal shifts are blue and distal ones vermillion, the hues of UTR
 # shortening and lengthening. A proximal shift need not shorten a UTR, though:
@@ -1340,9 +1343,7 @@ plot_pattern_grid <- function(table, comparisons) {
   marked$ink <- ifelse(dark[as.character(marked$fill)], "white", "black")
   subtitle <- sprintf("%s with a pattern in two or more comparisons", plural(shared, "gene"))
   if (shared > GRID_GENE_LIMIT) {
-    subtitle <- paste0(subtitle, sprintf(
-      "; the %d shared by the most are shown", GRID_GENE_LIMIT
-    ))
+    subtitle <- paste0(subtitle, sprintf("\nThe %d shared by the most are shown", GRID_GENE_LIMIT))
   }
   notes <- c(
     if (any(grepl("+", marked$mark, fixed = TRUE))) {
@@ -1363,14 +1364,17 @@ plot_pattern_grid <- function(table, comparisons) {
     scale_x_discrete(labels = grid_titles(comparisons), expand = c(0, 0)) +
     scale_y_discrete(labels = stats::setNames(ascii_text(shown$gene_name), shown$gene_id),
       expand = c(0, 0)) +
-    guides(fill = guide_legend(nrow = 3)) +
+    guides(fill = guide_legend(nrow = 4)) +
     labs(title = title, subtitle = subtitle, caption = paste(notes, collapse = "\n"),
       x = NULL, y = NULL) +
     figure_theme() +
     theme(
       panel.grid = element_blank(),
       axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5),
-      axis.text.y = element_text(size = 6.5)
+      axis.text.y = element_text(size = 6.5),
+      # Long gene names push the panel right, so the legend is centered on the
+      # figure instead; in four rows it fits the two-comparison grid.
+      legend.location = "plot"
     )
 }
 
@@ -1386,15 +1390,17 @@ concordance_grid <- function(pairs, comparisons) {
 }
 
 # Inches for the matrix: each panel square, and wide enough for the longest
-# line of a strip title.
+# line of a strip title. A matrix one panel wide also has room for the
+# subtitle and x-axis title that plot_concordance breaks into more lines.
 concordance_size <- function(pairs, comparisons) {
   if (!nrow(pairs)) return(c(width = 7.5, height = 3.5))
   grid <- concordance_grid(pairs, comparisons)
   lines <- unlist(strsplit(grid_titles(comparisons), "\n", fixed = TRUE))
   side <- max(1.5, 0.06 * max(nchar(lines)) + 0.25)
+  extra <- if (length(grid$columns) == 1L) 0.375 else 0
   c(
     width = eighths(max(5.5, 1 + side * length(grid$columns))),
-    height = eighths(2.25 + side * length(grid$rows))
+    height = eighths(2.25 + extra + side * length(grid$rows))
   )
 }
 
@@ -1424,14 +1430,27 @@ plot_concordance <- function(data, pairs, summary, all_pairs, comparisons) {
   notes$label <- sprintf("r = %s\nn = %s",
     ifelse(is.na(notes$pearson_r), "NA", sprintf("%.2f", notes$pearson_r)),
     count_text(notes$shared_pacs))
-  subtitle <- paste0(
-    "Change in PAU at the PACs both comparisons tested. A shared control makes\n",
-    "a pair correlate positively through its estimate alone, and a chain negatively"
-  )
+  # The panels keep their square shape, so a matrix one panel wide sits in the
+  # middle of the page, and its titles start there: its subtitle takes shorter
+  # lines. An axis title longer than one panel breaks in two.
+  one_column <- length(grid$columns) == 1L
+  one_row <- length(grid$rows) == 1L
+  subtitle <- if (one_column) {
+    paste0(
+      "Change in PAU at the PACs both comparisons tested.\n",
+      "A shared control makes a pair correlate positively\n",
+      "through its estimate alone, and a chain negatively"
+    )
+  } else {
+    paste0(
+      "Change in PAU at the PACs both comparisons tested. A shared control makes\n",
+      "a pair correlate positively through its estimate alone, and a chain negatively"
+    )
+  }
   if (nrow(pairs) < all_pairs) {
     subtitle <- paste0(subtitle, sprintf(
-      "\n%d of %d pairs shown, those sharing a control or a condition; the matrix figure has all",
-      nrow(pairs), all_pairs
+      "\n%d of %d pairs shown, those sharing a control or a condition;%sthe matrix figure has all",
+      nrow(pairs), all_pairs, if (one_column) "\n" else " "
     ))
   }
   called <- shown[shown$call != "none", , drop = FALSE]
@@ -1473,8 +1492,8 @@ plot_concordance <- function(data, pairs, summary, all_pairs, comparisons) {
     labs(
       title = title, subtitle = subtitle,
       caption = "Solid lines: y = x. Dashed lines: y = -x.",
-      x = "Change in PAU, comparison in the column",
-      y = "Change in PAU, comparison in the row"
+      x = paste0("Change in PAU,", if (one_column) "\n" else " ", "comparison in the column"),
+      y = paste0("Change in PAU,", if (one_row) "\n" else " ", "comparison in the row")
     ) +
     figure_theme() +
     stacked_legends() +

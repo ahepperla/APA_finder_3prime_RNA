@@ -164,10 +164,10 @@ The integration script:
 
 Keep that fixture's calibration genes single-ended. Its multi-PAC genes
 annotate one transcript per PAC, so alternative ends stay out of the
-calibration kernel. In the main fixture, the chr3 genes (`ipa01`, `ale01`)
-keep their other PACs more than 1,000 nt from any single-ended gene's end.
-`ale01` has two annotated ends, so the only chr3 reads calibration uses are
-those at `ipa01`'s own end.
+calibration kernel. In the main fixture, the chr3 genes (`ipa01`, `ale01`,
+`dsg01`) keep their other PACs more than 1,000 nt from any single-ended gene's
+end. `ale01` and `dsg01` have two annotated ends, so the only chr3 reads
+calibration uses are those at `ipa01`'s own end.
 
 When running the fixture manually with Conda:
 

@@ -487,7 +487,7 @@
           "minimum": 0,
           "maximum": 1,
           "default": 0.1,
-          "description": "Smallest change in a region's share of its gene's usage (delta_intronic_share, last_exon_switch, delta_utr_distal_share) for an APA pattern."
+          "description": "Smallest change in a region's share of its gene's usage (delta_intronic_share, delta_downstream_share, last_exon_switch, delta_utr_distal_share) for an APA pattern."
         },
         "dm_bootstrap_replicates": {
           "type": "integer",

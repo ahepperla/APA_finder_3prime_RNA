@@ -809,7 +809,8 @@ false last exon.
 **Last exons.** A gene's terminal exons that overlap, sharing even a single
 coordinate, form one last exon. The atlas records each terminal-exon PAC's
 last exon as a 1-based locus in `last_exon_locus`. A PAC downstream of a gene gets
-the gene's 3'-most last exon. Every other PAC gets none.
+the gene's 3'-most last exon, for reference only: APA patterns keep it out of
+that exon. Every other PAC gets none.
 
 Retain ambiguous assignments in the atlas but exclude them from primary
 within-gene testing.
@@ -1155,7 +1156,7 @@ followed by the APA pattern and the gene's shift:
 gene_id  gene_name  condition  control_condition  dominant_switch  active_pacs_change
 apa_pattern  shift_direction  shift_from_pac_id  shift_from_gene_region
 shift_from_event_type  shift_to_pac_id  shift_to_gene_region  shift_to_event_type
-delta_intronic_share  delta_utr_distal_share  last_exon_switch
+delta_intronic_share  delta_downstream_share  delta_utr_distal_share  last_exon_switch
 gene_fdr  gene_pvalue  gene_likelihood_ratio  gene_degrees_of_freedom  model_status
 stabilization_successes  exploratory_insufficient_replicates
 ```
@@ -1185,12 +1186,17 @@ own. The figures read it to count and label each gene once.
 
 Classify each gene's change by where its usage moved. This follows the split
 between 3' UTR APA, among tandem sites of a last exon, and upstream-region APA,
-at sites in introns or internal exons (Tian and Manley, 2017).
+at sites in introns or internal exons (Tian and Manley, 2017). Usage that moves
+past the gene's annotated end gets patterns of its own.
 
 **Regions.**
 - **Upstream region:** `intron` and `internal_exon` PACs.
-- **3' region:** `last_exon` and `downstream_of_gene` PACs, grouped by
-  `last_exon_locus`.
+- **Last exons:** `last_exon` PACs, grouped by `last_exon_locus`.
+- **Downstream region:** `downstream_of_gene` PACs, past the annotated end.
+  The atlas gives such a PAC its gene's 3'-most last exon as
+  `last_exon_locus`, but patterns keep it out of that exon. A rise there may
+  be an unannotated longer 3' UTR or transcription reading through the end,
+  and the reads alone cannot tell them apart (2026-10-04 decision).
 
 **Gating calls.**
 - A gating call is a confirmed call (`gained`, `increased_usage`, `lost`,
@@ -1208,6 +1214,7 @@ at sites in introns or internal exons (Tian and Manley, 2017).
 **Numbers,** reported for every gene with fitted usage:
 - `delta_intronic_share`: the change in the upstream region's share of the
   gene's fitted usage.
+- `delta_downstream_share`: the same for the downstream region.
 - `last_exon_switch`: the smaller of the largest gain and the largest loss
   in any last exon's share of the gene. It needs at least 2 last exons.
 - `delta_utr_distal_share`: the change in the distal PAC's share of the main
@@ -1229,10 +1236,15 @@ usage, and has a confirmed call or a counted withheld one.
   and either a gating increase at a more proximal PAC of the main last exon
   or a gating decrease at its distal PAC. `utr_lengthening` is the mirror
   image.
+- `downstream_gain`: `delta_downstream_share` of at least the threshold, and a
+  gating increase in the downstream region. `downstream_loss` is the mirror
+  image. Usage that moves only among downstream PACs leaves the region's share
+  unchanged, so it makes no pattern: the gene is `unclassified_change`.
 - **Shifts into or out of the main last exon:** when the gene also has an
-  upstream-region or last-exon shift of at least the threshold, all of the
-  main last exon's PACs move one way. Only calls against that movement count
-  then: increases if the exon's share falls, decreases if it rises.
+  upstream-region, downstream-region, or last-exon shift of at least the
+  threshold, all of the main last exon's PACs move one way. Only calls against
+  that movement count then: increases if the exon's share falls, decreases if
+  it rises.
 - **Potential internal priming:** a pattern that holds only once flagged
   calls also count takes the suffix `_potential_internal_priming`. Every rule
   only gains patterns from more calls, so a gene has at most one form of each.
@@ -1715,9 +1727,10 @@ Create a small synthetic FASTA, annotation, and alignment collection containing:
 - internal-priming-like sequence;
 - ambiguous gene assignment;
 - proper and improper pairs;
-- a gene that gains an intronic PAC and a gene that switches between two
-  alternative last exons (chr3), with the intronic PAC kept more than 1,000
-  nt from any annotated end so calibration is unchanged.
+- a gene that gains an intronic PAC, a gene that switches between two
+  alternative last exons, and a gene whose usage moves to a PAC past its
+  annotated end (chr3), with the intronic PAC kept more than 1,000 nt from
+  any annotated end so calibration is unchanged.
 
 The complete `test` profile must run this fixture and compare stable tables with
 expected outputs.

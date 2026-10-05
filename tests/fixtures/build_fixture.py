@@ -6,10 +6,11 @@ and 400 (350 is gained in TreatmentA) and single-PAC gene_minus at 800. chr2
 adds 32 background genes so that DRIMSeq's cross-gene precision moderation
 behaves as it does on real data. Designed chr2 genes have known effects, and
 the remaining null genes are seeded Dirichlet-multinomial draws. chr3 holds
-two multi-exon genes for the APA patterns: ipa01 gains an intronic PAC in
-TreatmentA, and ale01 switches between two alternative last exons. It also
-holds two genes too low in TreatmentA for the comparisons involving it to
-test them: off01, silent there, and low01, with a few reads.
+three multi-exon genes for the APA patterns: ipa01 gains an intronic PAC in
+TreatmentA, ale01 switches between two alternative last exons, and dsg01's
+usage moves from its last exon to a PAC past the gene's end. It also holds
+two genes too low in TreatmentA for the comparisons involving it to test
+them: off01, silent there, and low01, with a few reads.
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import numpy as np
 import pysam
 
 ROOT = Path(__file__).resolve().parent
-CONTIGS = {"chr1": 2000, "chr2": 34000, "chr3": 10000}
+CONTIGS = {"chr1": 2000, "chr2": 34000, "chr3": 13000}
 READ_LENGTH = 30
 
 # (sample_id, condition, control), in sample-sheet order.
@@ -162,7 +163,9 @@ def background_counts(random: np.random.RandomState) -> dict[tuple[str, str, int
 # chr3 genes, plus strand: (gene_id, transcripts as 1-based exons, interbase
 # PAC coordinates, proportions in controls and in TreatmentA). ipa01's
 # intronic PAC lies 1,250 nt from its annotated end, outside calibration's
-# 1,000-nt window, and ale01 has two ends, so neither changes the kernel.
+# 1,000-nt window, and ale01 and dsg01 have two ends, so none changes the
+# kernel. dsg01's terminal exons overlap, so they form one last exon, and its
+# third PAC lies 1,000 nt past the gene's end.
 CHR3_GENES = [
     (
         "ipa01",
@@ -180,6 +183,16 @@ CHR3_GENES = [
         (5000, 5600),
         (0.8, 0.2),
         (0.2, 0.8),
+    ),
+    (
+        "dsg01",
+        {
+            "dsg01_short": [(10001, 10100), (10401, 10600)],
+            "dsg01_long": [(10001, 10100), (10401, 11000)],
+        },
+        (10600, 11000, 12000),
+        (0.30, 0.65, 0.05),
+        (0.05, 0.25, 0.70),
     ),
 ]
 

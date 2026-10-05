@@ -101,3 +101,6 @@ off01	PACv1.synthetic.chr3.+.6600	40	40	0	0	40	40	40	40	40	40
 off01	PACv1.synthetic.chr3.+.7000	40	40	0	0	40	40	40	40	40	40
 low01	PACv1.synthetic.chr3.+.8600	40	40	2	2	40	40	40	40	40	40
 low01	PACv1.synthetic.chr3.+.9000	40	40	2	2	40	40	40	40	40	40
+dsg01	PACv1.synthetic.chr3.+.10600	78	85	15	11	76	91	78	87	102	85
+dsg01	PACv1.synthetic.chr3.+.11000	195	203	77	78	210	217	189	201	196	180
+dsg01	PACv1.synthetic.chr3.+.12000	7	12	228	191	14	12	13	12	22	15

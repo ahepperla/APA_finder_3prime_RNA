@@ -8,6 +8,73 @@ with the project lead's approval.
 
 Entry format: a dated heading, a status line, the decision, and the reason.
 
+## 2026-10-04: Usage past a gene's annotated end gets its own APA patterns
+
+Status: accepted (project lead)
+
+Ccdc166, on the minus strand, read as `utr_lengthening` in AS_NT_CR8 vs
+AS_NT_DMSO. Both sites in its last exon lost usage, 0.52 to 0.16 and 0.41 to
+0.07, to a `downstream_of_gene` site 1.07 kb past the annotated end, which
+rose from 0.07 to 0.77 while the gene's reads held steady (133 and 190). The
+2026-09-29 entry put downstream PACs in the gene's 3′-most last exon for the
+patterns, so that site became the exon's distal PAC. The lead chose separate
+patterns for usage that moves past the end.
+
+**Decision** (version 0.10.0)
+- **Regions:** last exons hold only `last_exon` PACs. `downstream_of_gene`
+  PACs form a downstream region, like the upstream one, and the `.genes`
+  tables gain `delta_downstream_share` after `delta_intronic_share`.
+- **Patterns:** `downstream_gain` and `downstream_loss` follow
+  `utr_lengthening`. The downstream share rises or falls by at least
+  `apa_pattern_min_change`, with a gating call that way at a downstream PAC.
+  The potential-internal-priming suffix and withheld calls apply as they do
+  to the other patterns.
+- **UTR guard:** a change of at least the threshold in the downstream share
+  counts as usage moving into or out of the main last exon, beside the
+  intronic share and the last-exon switch. Without it Ccdc166 would read
+  `utr_lengthening;downstream_gain`, because its tandem site's decrease
+  counts as evidence of lengthening.
+- **Unchanged:** the atlas, including a downstream PAC's `last_exon_locus`,
+  the gene's 3′-most last exon, now for reference only. Seeds, p-values, and
+  calls therefore stay the same. So do the shifts, the distal-usage figure's
+  distal PAC, alternative last exons (last-exon PACs only), and the depth
+  rule.
+- This supersedes only the 2026-09-29 detail that downstream PACs join the
+  3′-most last exon for the patterns.
+- **Usage that moves only past the end** (the lead's answer (a) to the
+  overseer): a shift between downstream PACs leaves the downstream share
+  unchanged, so the gene is `unclassified_change`. So is a gene whose only
+  3′ PACs lie past its end. Its calls and its shift still show the change,
+  and read-through with several 3′ ends is never labeled a UTR change.
+
+**Why**
+- A site past the annotated end may be an unannotated longer 3′ UTR or
+  transcription reading through the end, and 3′ reads cannot tell them
+  apart. A pattern that names where the usage went claims no mechanism;
+  `utr_lengthening` claimed one.
+- **Options not chosen:** a suffix on the UTR patterns, which keeps the UTR
+  claim; and unchanged patterns with readers filtering on
+  `shift_to_gene_region`, which leaves the label wrong.
+- **Colors:** downstream gain and loss are indigo (#3930C6) and violet
+  (#9B7BEF), the hues left that colorblind readers can tell from the other
+  pattern colors. Against those, the palette validator gives a worst
+  colorblind ΔE of 10.8 and a worst normal-vision ΔE of 15.9. Its remaining
+  failures belong to the existing palette.
+
+**Fixture**
+- chr3 grows to 13,000 nt and gains `dsg01`. Its overlapping terminal exons
+  form one last exon with two ends, and in TreatmentA its usage moves to a
+  PAC 1,000 nt past the gene's end. TreatmentA_vs_DMSO reads
+  `downstream_gain` and Rescue_vs_TreatmentA `downstream_loss`.
+- The fixture's atlas changes, so its seeded results move.
+
+**Figure layout**
+- The figure audit at two comparisons found the shared-pattern grid and the
+  concordance figure running off the page. The lead chose (option (a)) to fix
+  both in this release: the grid centers its legend on the figure, in four
+  rows, and wraps its subtitle; a concordance figure one panel wide breaks
+  its subtitle and axis titles into shorter lines and grows 3/8 inch taller.
+
 ## 2026-10-03: An optional CPM floor for the depth rule
 
 Status: accepted (project lead)

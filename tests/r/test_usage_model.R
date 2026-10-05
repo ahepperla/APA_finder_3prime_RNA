@@ -1343,6 +1343,7 @@ test_case("M-25", "APA patterns follow region shares and direction-matched calls
   }
   intron <- "intron"
   last <- "last_exon"
+  downstream <- "downstream_of_gene"
   cases <- list(
     # Tanc2 in AS_NT_PHA vs AS_NT_DMSO: usage moves from the last exon into
     # introns. Every call in the last exon is a decrease, which the intronic
@@ -1474,6 +1475,64 @@ test_case("M-25", "APA patterns follow region shares and direction-matched calls
       "exploratory_withheld", "+", c(100, 500), c(intron, last), c(NA, "chr1:401-500"),
       c(0.0, 1.0), c(0.3, 0.7), c("gained_candidate", "decreased_usage"), c("low", "high"),
       control_samples = c(0, 2), exploratory = TRUE
+    ),
+    # Ccdc166 in AS_NT_CR8 vs AS_NT_DMSO, on the minus strand: usage leaves
+    # both sites in its last exon for a site 1.07 kb past the annotated end.
+    # Both last-exon calls are decreases, which the move out of the exon
+    # explains, so its rising distal share within the exon is no UTR pattern.
+    ccdc166 = gene(
+      "ccdc166", "-", c(75850650, 75851725, 75852525), c(downstream, last, last),
+      rep("chr15:75851721-75853536", 3),
+      c(0.0687592096574047, 0.518133383878836, 0.413107406463759),
+      c(0.767525104719962, 0.16284142329925, 0.0696334719807887),
+      c("increased_usage", "decreased_usage", "decreased_usage"), rep("moderate", 3),
+      gene_fdr = 8.81212837789272e-33
+    ),
+    # Usage returns from past the end; the exon's calls are all increases.
+    downstream_loss = gene(
+      "downstream_loss", "+", c(400, 500, 1500), c(last, last, downstream),
+      rep("chr1:301-500", 3), c(0.2, 0.2, 0.6), c(0.35, 0.55, 0.1),
+      c("increased_usage", "increased_usage", "decreased_usage")
+    ),
+    flagged_downstream = gene(
+      "flagged_downstream", "+", c(500, 1500), c(last, downstream), rep("chr1:401-500", 2),
+      c(0.9, 0.1), c(0.4, 0.6), c("decreased_usage", "increased_usage"), c("high", "low")
+    ),
+    # The exon's distal PAC rises against the move past the end: a change
+    # within the exon as well.
+    lengthening_downstream = gene(
+      "lengthening_downstream", "+", c(400, 500, 1500), c(last, last, downstream),
+      rep("chr1:301-500", 3), c(0.6, 0.3, 0.1), c(0.1, 0.4, 0.5),
+      c("decreased_usage", "increased_usage", "increased_usage")
+    ),
+    ungated_downstream = gene(
+      "ungated_downstream", "+", c(500, 1500), c(last, downstream), rep("chr1:401-500", 2),
+      c(0.9, 0.1), c(0.6, 0.4), c("decreased_usage", "none")
+    ),
+    # A downstream PAC records the gene's 3'-most last exon, but does not
+    # join it: the 3'-most exon loses, so there is no switch between exons.
+    exons_and_downstream = gene(
+      "exons_and_downstream", "+", c(1100, 2100, 3100), c(last, last, downstream),
+      c("chr1:1001-1100", "chr1:2001-2100", "chr1:2001-2100"),
+      c(0.35, 0.55, 0.1), c(0.2, 0.2, 0.6),
+      c("decreased_usage", "decreased_usage", "increased_usage")
+    ),
+    # A main last exon under 5% of the gene in a group has no UTR share; the
+    # gain past the end is still a pattern.
+    faint_main = gene(
+      "faint_main", "+", c(400, 500, 1500), c(last, last, downstream), rep("chr1:301-500", 3),
+      c(0.45, 0.45, 0.1), c(0.02, 0.02, 0.96),
+      c("decreased_usage", "decreased_usage", "increased_usage")
+    ),
+    # Usage moving only among PACs past the end has no pattern.
+    downstream_only = gene(
+      "downstream_only", "+", c(500, 1500, 2500), c(last, downstream, downstream),
+      rep("chr1:401-500", 3), c(0.5, 0.4, 0.1), c(0.5, 0.1, 0.4),
+      c("none", "decreased_usage", "increased_usage")
+    ),
+    all_downstream = gene(
+      "all_downstream", "+", c(1500, 2500), c(downstream, downstream), rep("chr1:401-500", 2),
+      c(0.6, 0.4), c(0.2, 0.8), c("decreased_usage", "increased_usage")
     )
   )
   pacs <- do.call(rbind, unname(cases))
@@ -1492,7 +1551,13 @@ test_case("M-25", "APA patterns follow region shares and direction-matched calls
     flagged_lengthening = potential("utr_lengthening"), both_sites = "intronic_gain",
     mixed = paste0("intronic_gain;", potential("utr_shortening")),
     withheld = potential("intronic_gain"), only_withheld = potential("intronic_gain"),
-    weak_withheld = "unclassified_change", exploratory_withheld = "unclassified_change"
+    weak_withheld = "unclassified_change", exploratory_withheld = "unclassified_change",
+    ccdc166 = "downstream_gain", downstream_loss = "downstream_loss",
+    flagged_downstream = potential("downstream_gain"),
+    lengthening_downstream = "utr_lengthening;downstream_gain",
+    ungated_downstream = "unclassified_change", exons_and_downstream = "downstream_gain",
+    faint_main = "downstream_gain", downstream_only = "unclassified_change",
+    all_downstream = "unclassified_change"
   )
   check(
     identical(observed, expected),
@@ -1542,6 +1607,27 @@ test_case("M-25", "APA patterns follow region shares and direction-matched calls
   check(is.na(metric("faint_exon", "delta_utr_distal_share")), "a faint last exon has a UTR share.")
   check(near(metric("tie", "delta_utr_distal_share"), 0.4), "the tie took the wrong last exon.")
   check(near(metric("all_lose", "last_exon_switch"), -0.2), "switch: ", metric("all_lose", "last_exon_switch"))
+  # Ccdc166's downstream share, and its distal share within the last exon:
+  # the PAC at the annotated end, over the exon's two PACs.
+  check(
+    near(metric("ccdc166", "delta_downstream_share"), 0.767525104719962 - 0.0687592096574047),
+    "Ccdc166 downstream share: ", metric("ccdc166", "delta_downstream_share")
+  )
+  check(
+    near(metric("ccdc166", "delta_utr_distal_share"),
+      0.16284142329925 / (0.16284142329925 + 0.0696334719807887) -
+        0.518133383878836 / (0.518133383878836 + 0.413107406463759)),
+    "Ccdc166 distal share: ", metric("ccdc166", "delta_utr_distal_share")
+  )
+  check(is.na(metric("ccdc166", "last_exon_switch")), "Ccdc166 has a last-exon switch.")
+  check(near(metric("exons_and_downstream", "last_exon_switch"), -0.15), "exons and downstream switch: ", metric("exons_and_downstream", "last_exon_switch"))
+  check(is.na(metric("faint_main", "delta_utr_distal_share")), "a faint main exon has a UTR share.")
+  check(near(metric("downstream_only", "delta_downstream_share"), 0), "downstream-only share.")
+  check(
+    is.na(metric("all_downstream", "last_exon_switch")) && is.na(metric("all_downstream", "delta_utr_distal_share")),
+    "a gene without last-exon PACs has last-exon numbers."
+  )
+  check(near(metric("lengthening", "delta_downstream_share"), 0), "a gene without downstream PACs has a downstream share.")
 
   # The fitted run's genes tables carry one valid pattern per gene.
   run <- require_run(run_a)

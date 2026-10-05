@@ -33,13 +33,13 @@ FIGURE_TABLES = ("apa_patterns_by_comparison.tsv.gz", "concordance.tsv.gz", "pau
 # summaries grow with the three comparisons. The concordance matrix has two
 # columns and two rows for their three pairs. The grid's height also grows
 # with its genes, so grid_pixels() computes it. The shifts figure grows with
-# the region pairs that shifts take in any comparison (three in the fixture).
+# the region pairs that shifts take in any comparison (five in the fixture).
 # The PCA widens for its legend column, from the longest condition name
 # (TreatmentA).
 FIGURE_PIXELS = {
     "volcano": (1500, 1100),
     "distal_usage": (1400, 1150),
-    "shifts_by_gene_region": (1300, 600),
+    "shifts_by_gene_region": (1300, 700),
     "event_counts": (1500, 1800),
     "effect_vs_coverage": (1500, 800),
     "concordance": (1100, 1050),
@@ -63,21 +63,23 @@ DISTAL_DIRECTIONS = {
 }
 # The genes the fixture designs; the others are seeded nulls, whose chance
 # results are checked only against an independent recomputation.
-DESIGNED_GENES = {"gene_plus", *(f"bg{index:02d}" for index in range(1, 10)), "ipa01", "ale01"}
+DESIGNED_GENES = {
+    "gene_plus", *(f"bg{index:02d}" for index in range(1, 10)), "ipa01", "ale01", "dsg01"
+}
 # The designed genes whose distal PAC has a call; the other designed genes
 # have none. bg01 loses its middle PAC in TreatmentA, which raises the distal
-# share.
+# share. dsg01's distal PAC is the one past its end.
 EXPECTED_DISTAL_CALLS = {
     "TreatmentA_vs_DMSO": {
         "bg01": "distal_up", "bg03": "distal_up", "bg05": "distal_up", "ale01": "distal_up",
-        "bg04": "distal_down", "bg06": "distal_down", "gene_plus": "distal_down",
-        "ipa01": "distal_down",
+        "dsg01": "distal_up", "bg04": "distal_down", "bg06": "distal_down",
+        "gene_plus": "distal_down", "ipa01": "distal_down",
     },
     "TreatmentB_vs_Vehicle": {"bg02": "distal_down", "gene_plus": "distal_down"},
     "Rescue_vs_TreatmentA": {
         "bg04": "distal_up", "bg06": "distal_up", "gene_plus": "distal_up", "ipa01": "distal_up",
         "bg01": "distal_down", "bg03": "distal_down", "bg05": "distal_down",
-        "ale01": "distal_down",
+        "ale01": "distal_down", "dsg01": "distal_down",
     },
 }
 # Designed genes with a dominant switch, more active PACs, and fewer active
@@ -85,15 +87,15 @@ EXPECTED_DISTAL_CALLS = {
 EXPECTED_GENE_EVENTS = {
     # ipa01's intronic PAC has fitted PAU 0.09 in DMSO and 0.57 in TreatmentA,
     # so at the default active_pac_min_pau of 0.10 it is active only in the
-    # treatment.
+    # treatment. dsg01 has two active PACs in every condition.
     "TreatmentA_vs_DMSO": (
-        {"bg01", "bg03", "bg04", "bg05", "bg06", "gene_plus", "ipa01", "ale01"},
+        {"bg01", "bg03", "bg04", "bg05", "bg06", "gene_plus", "ipa01", "ale01", "dsg01"},
         {"bg09", "gene_plus", "ipa01"},
         {"bg01"},
     ),
     "TreatmentB_vs_Vehicle": ({"gene_plus"}, {"bg02"}, set()),
     "Rescue_vs_TreatmentA": (
-        {"bg01", "bg03", "bg04", "bg05", "bg06", "ipa01", "ale01"}, {"bg01"}, {"bg09"}
+        {"bg01", "bg03", "bg04", "bg05", "bg06", "ipa01", "ale01", "dsg01"}, {"bg01"}, {"bg09"}
     ),
 }
 # Each designed gene's APA pattern; any designed gene not listed is "none".
@@ -102,12 +104,14 @@ EXPECTED_APA_PATTERNS = {
         "gene_plus": "utr_shortening", "bg04": "utr_shortening", "bg06": "utr_shortening",
         "bg01": "utr_lengthening", "bg03": "utr_lengthening", "bg05": "utr_lengthening",
         "bg09": "unclassified_change", "ipa01": "intronic_gain", "ale01": "alternative_last_exon",
+        "dsg01": "downstream_gain",
     },
     "TreatmentB_vs_Vehicle": {"gene_plus": "utr_shortening", "bg02": "utr_shortening"},
     "Rescue_vs_TreatmentA": {
         "gene_plus": "utr_lengthening", "bg04": "utr_lengthening", "bg06": "utr_lengthening",
         "bg01": "utr_shortening", "bg03": "utr_shortening", "bg05": "utr_shortening",
         "bg09": "unclassified_change", "ipa01": "intronic_loss", "ale01": "alternative_last_exon",
+        "dsg01": "downstream_loss",
     },
 }
 # Each designed gene's shift (DESIGNED_SHIFT_COLUMNS): its direction, then the
@@ -123,6 +127,9 @@ EXPECTED_SHIFTS = {
         "bg05": ("distal", "last_exon", "decreased_usage", "last_exon", "increased_usage"),
         "bg06": ("proximal", "last_exon", "decreased_usage", "last_exon", "increased_usage"),
         "bg09": ("distal", "last_exon", "decreased_usage", "last_exon", "gained_candidate"),
+        "dsg01": (
+            "distal", "last_exon", "decreased_usage", "downstream_of_gene", "increased_usage"
+        ),
         "gene_plus": ("proximal", "last_exon", "decreased_usage", "last_exon", "gained"),
         "ipa01": ("proximal", "last_exon", "decreased_usage", "intron", "increased_usage"),
     },
@@ -138,6 +145,9 @@ EXPECTED_SHIFTS = {
         "bg05": ("proximal", "last_exon", "decreased_usage", "last_exon", "increased_usage"),
         "bg06": ("distal", "last_exon", "decreased_usage", "last_exon", "increased_usage"),
         "bg09": ("proximal", "last_exon", "lost_candidate", "last_exon", "increased_usage"),
+        "dsg01": (
+            "proximal", "downstream_of_gene", "decreased_usage", "last_exon", "increased_usage"
+        ),
         "gene_plus": ("distal", "last_exon", "decreased_usage", "last_exon", "increased_usage"),
         "ipa01": ("distal", "intron", "decreased_usage", "last_exon", "increased_usage"),
     },
@@ -149,10 +159,13 @@ PAC_EVENT_TYPES = {
 GENE_REGIONS = ("last_exon", "internal_exon", "intron", "downstream_of_gene", "intergenic")
 APA_PATTERN_CLASSES = (
     "intronic_gain", "intronic_loss", "alternative_last_exon", "utr_shortening",
-    "utr_lengthening",
+    "utr_lengthening", "downstream_gain", "downstream_loss",
 )
 POTENTIAL_INTERNAL_PRIMING = "_potential_internal_priming"
-APA_METRIC_COLUMNS = ("delta_intronic_share", "delta_utr_distal_share", "last_exon_switch")
+APA_METRIC_COLUMNS = (
+    "delta_intronic_share", "delta_downstream_share", "delta_utr_distal_share",
+    "last_exon_switch",
+)
 SHIFT_COLUMNS = (
     "shift_direction", "shift_from_pac_id", "shift_from_gene_region", "shift_from_event_type",
     "shift_to_pac_id", "shift_to_gene_region", "shift_to_event_type",
@@ -431,7 +444,8 @@ def expected_apa_patterns(pacs: pd.DataFrame, coordinates: dict, params: dict) -
         oriented = -coordinate if rows["strand"].iloc[0] == "-" else coordinate
         regions = rows["gene_region"].to_numpy()
         upstream = np.isin(regions, ["intron", "internal_exon"])
-        three_prime = np.flatnonzero(np.isin(regions, ["last_exon", "downstream_of_gene"]))
+        downstream = regions == "downstream_of_gene"
+        in_last_exons = np.flatnonzero(regions == "last_exon")
         events = rows["event_type"].to_numpy()
         confident = rows["confidence"].to_numpy() != "low"
         up = np.isin(events, ["gained", "increased_usage"])
@@ -442,9 +456,12 @@ def expected_apa_patterns(pacs: pd.DataFrame, coordinates: dict, params: dict) -
         flagged_down = flagged & (down | withheld_losses)
         called = up | down | withheld_gains | withheld_losses
         delta_intronic = treatment[upstream].sum() - control[upstream].sum()
+        delta_downstream = treatment[downstream].sum() - control[downstream].sum()
         metrics["delta_intronic_share"] = delta_intronic
-        last_exon = rows["last_exon_locus"].fillna("").to_numpy()[three_prime]
-        exons = [three_prime[last_exon == name] for name in dict.fromkeys(last_exon)]
+        metrics["delta_downstream_share"] = delta_downstream
+        # A downstream PAC records its gene's 3'-most last exon but is not in it.
+        last_exon = rows["last_exon_locus"].fillna("").to_numpy()[in_last_exons]
+        exons = [in_last_exons[last_exon == name] for name in dict.fromkeys(last_exon)]
         exon_control = [control[index].sum() for index in exons]
         exon_treatment = [treatment[index].sum() for index in exons]
         exon_delta = [
@@ -475,7 +492,8 @@ def expected_apa_patterns(pacs: pd.DataFrame, coordinates: dict, params: dict) -
             results[gene_id] = ("none", metrics)
             continue
         gene = {
-            "delta_intronic": delta_intronic, "upstream": upstream, "exons": exons,
+            "delta_intronic": delta_intronic, "upstream": upstream,
+            "delta_downstream": delta_downstream, "downstream": downstream, "exons": exons,
             "exon_delta": exon_delta, "switch": metrics["last_exon_switch"],
             "utr": metrics["delta_utr_distal_share"], "control": control,
             "treatment": treatment, "main": main, "distal": distal,
@@ -505,9 +523,16 @@ def supported_patterns(
         losing = gene["exons"][int(np.argmin(gene["exon_delta"]))]
         if gate_up[gaining].any() and gate_down[losing].any():
             found.append("alternative_last_exon")
+    delta_downstream, downstream = gene["delta_downstream"], gene["downstream"]
     utr = gene["utr"]
     if np.isfinite(utr) and abs(utr) >= threshold:
-        shifted = abs(delta_intronic) >= threshold or (np.isfinite(switch) and switch >= threshold)
+        # Usage moving into or out of the main last exon, from upstream, past
+        # the end, or from another last exon, moves all its PACs one way.
+        shifted = (
+            abs(delta_intronic) >= threshold
+            or abs(delta_downstream) >= threshold
+            or (np.isfinite(switch) and switch >= threshold)
+        )
         main, distal = gene["main"], gene["distal"]
         main_change = gene["treatment"][main].sum() - gene["control"][main].sum()
         use_up = not shifted or main_change < 0
@@ -518,13 +543,18 @@ def supported_patterns(
                 found.append("utr_shortening")
         elif (use_up and gate_up[distal]) or (use_down and gate_down[proximal].any()):
             found.append("utr_lengthening")
+    if delta_downstream >= threshold and (gate_up & downstream).any():
+        found.append("downstream_gain")
+    if delta_downstream <= -threshold and (gate_down & downstream).any():
+        found.append("downstream_loss")
     return found
 
 
 def check_apa_patterns(tables: dict[str, pd.DataFrame], params: dict) -> None:
     """Every gene's APA pattern and numbers match a recomputation, and the
     designed genes get the patterns their design implies. The atlas records
-    the chr3 genes' last exons."""
+    the chr3 genes' last exons: dsg01's overlapping terminal exons form one,
+    and its PAC past the gene's end records it too."""
     atlas = pd.read_csv(
         ROOT / "atlas" / "pacs.v1.metadata.tsv.gz", sep="\t", keep_default_na=False
     )
@@ -534,6 +564,10 @@ def check_apa_patterns(tables: dict[str, pd.DataFrame], params: dict) -> None:
     assert last_exons[pac("chr3", "+", 2400)] == "chr3:2201-2400"
     assert last_exons[pac("chr3", "+", 5000)] == "chr3:4801-5000"
     assert last_exons[pac("chr3", "+", 5600)] == "chr3:5401-5600"
+    dsg01 = {10600: "last_exon", 11000: "last_exon", 12000: "downstream_of_gene"}
+    for coordinate, region in dsg01.items():
+        key = pac("chr3", "+", coordinate)
+        assert (regions[key], last_exons[key]) == (region, "chr3:10401-11000"), key
     assert last_exons[pac("chr1", "+", 350)] == "chr1:101-400"
     in_last_exon = atlas["gene_region"] == "last_exon"
     assert (atlas.loc[in_last_exon, "last_exon_locus"] != "").all(), "a last-exon PAC lacks a locus"
@@ -669,7 +703,7 @@ def check_pattern_grid() -> None:
     assert grid.values.tolist() == expected
     # The fixture's reversal genes change in TreatmentA and back in Rescue.
     shared = set(grid.loc[grid["patterned_comparisons"].astype(int) >= 2, "gene_id"])
-    assert {"gene_plus", "bg01", "ipa01", "ale01"} <= shared, sorted(shared)
+    assert {"gene_plus", "bg01", "ipa01", "ale01", "dsg01"} <= shared, sorted(shared)
 
 
 def check_concordance(tables: dict[str, pd.DataFrame]) -> None:
@@ -961,10 +995,10 @@ def main() -> None:
     # PAC-level FDRs exist wherever stageR confirms genes.
     designed = {
         "TreatmentA_vs_DMSO": [
-            "gene_plus", "bg01", "bg03", "bg04", "bg05", "bg06", "bg09", "ipa01", "ale01"
+            "gene_plus", "bg01", "bg03", "bg04", "bg05", "bg06", "bg09", "ipa01", "ale01", "dsg01"
         ],
         "TreatmentB_vs_Vehicle": ["bg02"],
-        "Rescue_vs_TreatmentA": ["bg01", "ipa01", "ale01"],
+        "Rescue_vs_TreatmentA": ["bg01", "ipa01", "ale01", "dsg01"],
     }
     for name, table in tables.items():
         rows = table[table["gene_id"].isin(designed[name])]

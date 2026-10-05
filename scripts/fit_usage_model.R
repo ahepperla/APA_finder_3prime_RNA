@@ -69,7 +69,9 @@ WITHOUT_DEPTH_COLUMNS <- c(
   "control_samples_with_reads", "treatment_samples_with_reads",
   "control_mean_cpm", "treatment_mean_cpm", "exploratory_insufficient_replicates"
 )
-APA_METRIC_COLUMNS <- c("delta_intronic_share", "delta_utr_distal_share", "last_exon_switch")
+APA_METRIC_COLUMNS <- c(
+  "delta_intronic_share", "delta_downstream_share", "delta_utr_distal_share", "last_exon_switch"
+)
 # A gene's shift: the PACs its usage moved from and to (gene_shifts).
 SHIFT_COLUMNS <- c(
   "shift_direction", "shift_from_pac_id", "shift_from_gene_region", "shift_from_event_type",
@@ -91,13 +93,15 @@ ATLAS_ANNOTATION_COLUMNS <- c(
 # suffix, and follows every pattern without it.
 APA_PATTERN_CLASSES <- c(
   "intronic_gain", "intronic_loss", "alternative_last_exon", "utr_shortening",
-  "utr_lengthening"
+  "utr_lengthening", "downstream_gain", "downstream_loss"
 )
 POTENTIAL_INTERNAL_PRIMING <- "_potential_internal_priming"
 # PACs in introns or internal exons form a gene's upstream region (Tian and
-# Manley, 2017); PACs in a last exon or downstream of the gene, its 3' region.
+# Manley, 2017), and PACs past its annotated 3' end its downstream region.
+# Last exons hold only last_exon PACs, so usage that moves past the end is
+# not a change within a 3' UTR.
 UPSTREAM_CLASSES <- c("intron", "internal_exon")
-THREE_PRIME_CLASSES <- c("last_exon", "downstream_of_gene")
+DOWNSTREAM_CLASSES <- "downstream_of_gene"
 # Slack for comparing sums of fitted proportions with a threshold.
 APA_TOLERANCE <- 1e-9
 PAC_COLUMNS <- c(
@@ -1461,7 +1465,8 @@ withheld_calls <- function(pacs, flagged, params) {
 empty_apa_patterns <- function() {
   data.frame(
     gene_id = character(), apa_pattern = character(), delta_intronic_share = numeric(),
-    delta_utr_distal_share = numeric(), last_exon_switch = numeric(), stringsAsFactors = FALSE
+    delta_downstream_share = numeric(), delta_utr_distal_share = numeric(),
+    last_exon_switch = numeric(), stringsAsFactors = FALSE
   )
 }
 
@@ -1470,24 +1475,28 @@ empty_apa_patterns <- function() {
 gene_apa_pattern <- function(rows, coordinate, gate, flagged, called, params) {
   result <- data.frame(
     gene_id = rows$gene_id[[1]], apa_pattern = "none", delta_intronic_share = NA_real_,
-    delta_utr_distal_share = NA_real_, last_exon_switch = NA_real_, stringsAsFactors = FALSE
+    delta_downstream_share = NA_real_, delta_utr_distal_share = NA_real_,
+    last_exon_switch = NA_real_, stringsAsFactors = FALSE
   )
   control <- rows$fitted_control_pau
   treatment <- rows$fitted_treatment_pau
   if (!all(is.finite(control)) || !all(is.finite(treatment))) return(result)
   threshold <- params$apa_pattern_min_change - APA_TOLERANCE
   upstream <- rows$gene_region %in% UPSTREAM_CLASSES
-  three_prime <- which(rows$gene_region %in% THREE_PRIME_CLASSES)
+  downstream <- rows$gene_region %in% DOWNSTREAM_CLASSES
+  in_last_exons <- which(rows$gene_region == "last_exon")
   # Positions in transcript orientation, so larger is more 3'.
   oriented <- if (rows$strand[[1]] == "-") -coordinate else coordinate
   delta_intronic <- sum(treatment[upstream]) - sum(control[upstream])
+  delta_downstream <- sum(treatment[downstream]) - sum(control[downstream])
   result$delta_intronic_share <- delta_intronic
+  result$delta_downstream_share <- delta_downstream
 
   # Last exons, each with its share of the gene in each group.
-  last_exon <- rows$last_exon_locus[three_prime]
+  last_exon <- rows$last_exon_locus[in_last_exons]
   last_exon[is.na(last_exon)] <- ""
   # Levels in row order, not the locale's collation, keep ties deterministic.
-  exons <- split(three_prime, factor(last_exon, levels = unique(last_exon)))
+  exons <- split(in_last_exons, factor(last_exon, levels = unique(last_exon)))
   exon_control <- vapply(exons, function(index) sum(control[index]), numeric(1))
   exon_treatment <- vapply(exons, function(index) sum(treatment[index]), numeric(1))
   exon_position <- vapply(exons, function(index) max(oriented[index]), numeric(1))
@@ -1536,7 +1545,7 @@ gene_apa_pattern <- function(rows, coordinate, gate, flagged, called, params) {
     if (!is.na(utr_change) && abs(utr_change) >= threshold) {
       # A shift into or out of the main last exon moves all of its PACs one
       # way, so only calls in the other direction can show a change within it.
-      shifted <- abs(delta_intronic) >= threshold ||
+      shifted <- abs(delta_intronic) >= threshold || abs(delta_downstream) >= threshold ||
         (!is.na(result$last_exon_switch) && result$last_exon_switch >= threshold)
       main_change <- sum(treatment[main]) - sum(control[main])
       use_up <- !shifted || main_change < 0
@@ -1549,6 +1558,12 @@ gene_apa_pattern <- function(rows, coordinate, gate, flagged, called, params) {
         evidence <- (use_up && gate_up[[distal]]) || (use_down && any(gate_down[proximal]))
         if (evidence) classes <- c(classes, "utr_lengthening")
       }
+    }
+    if (delta_downstream >= threshold && any(gate_up & downstream)) {
+      classes <- c(classes, "downstream_gain")
+    }
+    if (delta_downstream <= -threshold && any(gate_down & downstream)) {
+      classes <- c(classes, "downstream_loss")
     }
     classes
   }
