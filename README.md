@@ -888,6 +888,10 @@ finished steps from it.
     - The atlas gains `internal_priming_coordinates`, which reseeds the
       statistics of every run. A rerun starts from discovery; alignments are
       not read again.
+  - **Version 0.11.1** fixes a crash in ANNOTATE_PACS. A proximal-tag PAC near
+    a contig's end can have a merged peak off the contig, and 0.11.0 failed
+    when it checked that peak for internal priming. Nothing lies past such a
+    peak, so it is never flagged. Results are otherwise those of 0.11.0.
 
 ## Troubleshooting
 

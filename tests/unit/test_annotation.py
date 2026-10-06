@@ -11,6 +11,7 @@ from pacusage.annotation import (
     find_motifs,
     internal_exon_donors,
     load_known_pacs,
+    oriented_interval_sequence,
 )
 from pacusage.models import PacCandidate
 from pacusage.reference import (
@@ -112,6 +113,10 @@ def test_proximal_tag_internal_priming_checks_every_merged_peak(tmp_path: Path) 
             proximal("+", 2300, (2275, 2300)),
             proximal("-", 10, (10,)),
             proximal("+", 3100, (3050, 3100)),
+            # Merged peaks off the contig, as discovery can place them near
+            # its ends: nothing lies past them to prime.
+            proximal("-", 60, (-100, 60)),
+            proximal("+", 3400, (3400, 3600)),
         ],
         "proximal_tag",
     )
@@ -134,6 +139,8 @@ def test_proximal_tag_internal_priming_checks_every_merged_peak(tmp_path: Path) 
     assert flagged[10] == (True, "10")
     # Every peak that meets the rule is named, in ascending order.
     assert flagged[3100] == (True, "3050,3100")
+    assert flagged[60] == (False, "")
+    assert flagged[3400] == (False, "")
     # An exact PAC keeps the 20-nt window at its coordinate alone: it ignores
     # merged positions and the half-bin reach.
     exact = annotate(
@@ -150,6 +157,21 @@ def test_proximal_tag_internal_priming_checks_every_merged_peak(tmp_path: Path) 
         True,
         "2600",
     )
+
+
+def test_windows_off_the_contig_are_empty(tmp_path: Path) -> None:
+    fasta_path = tmp_path / "genome.fa"
+    fasta_path.write_text(">chr1\n" + "A" * 50 + "\n")
+    pysam.faidx(str(fasta_path))
+    with pysam.FastaFile(str(fasta_path)) as fasta:
+        # Past a minus-strand position before the contig, and past a
+        # plus-strand position beyond it, there is no sequence.
+        assert oriented_interval_sequence(fasta, "chr1", "-", -100, 0, 32, upstream=False) == ""
+        assert oriented_interval_sequence(fasta, "chr1", "+", 80, 0, 32, upstream=False) == ""
+        assert oriented_interval_sequence(fasta, "chr1", "-", 0, 0, 32, upstream=False) == ""
+        # A window partly on the contig keeps the bases there are.
+        assert oriented_interval_sequence(fasta, "chr1", "-", 10, 0, 32, upstream=False) == "T" * 10
+        assert oriented_interval_sequence(fasta, "chr1", "+", 40, 0, 32, upstream=False) == "A" * 10
 
 
 def test_all_motif_matches_are_retained() -> None:

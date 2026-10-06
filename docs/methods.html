@@ -474,10 +474,10 @@ a.cite:hover { text-decoration: underline; }
     <h1>PACusage methods and rationale</h1>
     <p class="lede">PACusage finds polyadenylation site clusters (PACs) in 3′-end RNA-seq alignments, counts the reads at each one, and tests every treatment against its declared control for changes in how a gene's reads are shared among its PACs. This document goes through the pipeline in the order it runs. For each step it says what the step does, which defaults it uses, and why, with the statistical result, biological observation, or community standard behind the choice. Limitations and open questions for reviewers are collected at the end.</p>
     <div class="meta">
-      <span><strong>Version</strong> PACusage 0.11.0</span>
+      <span><strong>Version</strong> PACusage 0.11.1</span>
       <span><strong>Code</strong> github.com/ahepperla/APA_finder_3prime_RNA</span>
       <span><strong>Commit</strong> <code>6911ce8</code></span>
-      <span><strong>Date</strong> 5 October 2026</span>
+      <span><strong>Date</strong> 6 October 2026</span>
       <span><strong>Statistics</strong> DRIMSeq 1.38.0 (pinned), stageR, limma</span>
       <span><strong>Execution</strong> Nextflow DSL2, Apptainer, Slurm</span>
     </div>
@@ -1242,7 +1242,7 @@ design:     ~ model_covariates + condition   (control = reference level)</div>
         </div>
         <div class="prose">
           <ul>
-            <li><strong>Unit tests</strong> (240 pytest tests, 38 R model tests, and 45 R figure tests) cover coordinates on both strands, CIGAR handling, every read filter, calibration and kernel diagnostics, deterministic clustering, gene assignment, count invariants, the use of stageR, zero-count stabilization, bootstrap reproducibility, the depth each comparison needs and how it classes the genes it skips, gene-level events kept off the PAC rows, the active-PAC threshold apart from the gained and lost thresholds, terminal and last exons, the internal-exon-end and readthrough filters, APA patterns and their potential-internal-priming forms, and the figures: the distal PAC on both strands, event and gene-region counts, the shared-pattern grid, concordance pairs and their correlations, the PAU principal components against a direct computation, figure text that stays on the page, and PDFs and PNGs that are byte-identical across processes.</li>
+            <li><strong>Unit tests</strong> (241 pytest tests, 38 R model tests, and 45 R figure tests) cover coordinates on both strands, CIGAR handling, every read filter, calibration and kernel diagnostics, deterministic clustering, gene assignment, count invariants, the use of stageR, zero-count stabilization, bootstrap reproducibility, the depth each comparison needs and how it classes the genes it skips, gene-level events kept off the PAC rows, the active-PAC threshold apart from the gained and lost thresholds, terminal and last exons, the internal-exon-end and readthrough filters, APA patterns and their potential-internal-priming forms, and the figures: the distal PAC on both strands, event and gene-region counts, the shared-pattern grid, concordance pairs and their correlations, the PAU principal components against a direct computation, figure text that stays on the page, and PDFs and PNGs that are byte-identical across processes.</li>
             <li><strong>End-to-end runs</strong> on synthetic fixtures check an exact-boundary data set, with one gene silent and one nearly silent in a treatment, and one whose usage moves past its annotated end; a Plasmidsaurus-like proximal-tag data set with its own reference, in which exactly its designed exon-end and readthrough artifacts must be rejected and exactly its designed internal-priming site flagged; a mixed-protocol sample sheet that must stop before discovery; and exact-boundary reads run under the Plasmidsaurus profile, which must warn at calibration. They also check that a fresh rerun reproduces all 189 compared published files byte for byte, the figures included, and that <code>docs/output_columns.md</code> documents exactly the columns of every table each run publishes.</li>
             <li><strong>A statistical simulation</strong> fits seven simulated comparison families, with 3 PACs per gene except in S8. It starts from count tables, so it tests the statistics, not discovery.
                 <ul>

@@ -623,6 +623,10 @@ def oriented_interval_sequence(
         else:
             start, end = coordinate - near, coordinate - far
     start, end = max(0, min(start, end)), min(contig_length, max(start, end))
+    # A window wholly off the contig, such as one past a proximal-tag PAC's
+    # merged peak beyond the contig's end, has no sequence.
+    if end <= start:
+        return ""
     sequence = fasta.fetch(contig, start, end).upper()
     return sequence if strand == "+" else reverse_complement(sequence)
 
