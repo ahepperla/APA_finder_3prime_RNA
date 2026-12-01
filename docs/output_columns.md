@@ -887,7 +887,44 @@ How `apa_pattern` is decided, with T the apa_pattern_min_change (default 0.1):
   confirmed call, except in exploratory comparisons.
 - `unclassified_change`: the gene qualifies, but no pattern applies.
 - Several patterns are listed in the order above, the supported ones first, then those
-  with the `_potential_internal_priming` suffix.
+  with the `_potential_internal_priming` suffix. A gene has at most one form of each
+  pattern.
+
+#### Caveats in reading APA patterns
+
+- **Spliced-through last exons.** A transcript's final exon that another transcript of the
+  gene splices through counts as an internal exon, so its PACs are in the upstream region.
+  This rightly treats a composite terminal exon, an internal exon extended into its intron
+  and ended there, as intronic polyadenylation. It also demotes a canonical last exon
+  whenever a minor isoform continues past it, into a downstream exon or through an intron
+  in its 3' UTR, and in such a gene a tandem 3' UTR change reads as `intronic_gain` or
+  `intronic_loss`.
+- **Single-exon models.** A single-exon model within a gene, apart from its spliced
+  transcripts, is not a terminal exon even when it lies 3' of all of them, so a PAC in it
+  counts as upstream region; without the model, the PAC would be downstream of the gene.
+  An intronic single-exon model that overlaps a retained-intron transcript's final exon is
+  kept: it then forms its own last exon, and can give a false `alternative_last_exon`.
+- **Same-direction changes under a shift.** When usage moves into or out of the main last
+  exon, every PAC there moves the same way, so only calls against that movement count:
+  after an intronic gain, only increases in the last exon. A change within the exon in the
+  same direction shows only in delta_utr_distal_share.
+- **Changes only past the end.** Usage that moves only among PACs past the gene's end
+  leaves delta_downstream_share unchanged, so the gene is `unclassified_change`; its calls
+  and shift still show the change.
+- **A lost middle PAC.** With three or more PACs in a last exon, losing a middle one raises
+  the distal share, so the gene reads as `utr_lengthening`.
+- **Other last exons.** A PAC just past a last exon that is not the gene's 3'-most is
+  `intron`. Genes annotated without transcript IDs have only their 3'-most exon as a
+  terminal exon, so they cannot show `alternative_last_exon`.
+- **Potential internal priming.** A flagged PAC's change may mark more RNA over a genomic
+  A-run rather than a new cleavage site, and 3' tags cannot tell the two apart. With
+  potential_internal_priming_withheld_calls, a flagged site that appears from nothing,
+  such as a new intronic site, can carry a `_potential_internal_priming` pattern; set it to
+  `false` to count only flagged PACs' confirmed calls.
+- **Exploratory comparisons.** Gained and lost calls are only candidates there, so only
+  increases and decreases can make a pattern.
+- **Ranking genes.** The four numbers behind the patterns are given for every gene with
+  fitted usage, screened or not, so genes can be ranked by effect size.
 
 ### `statistics/CONDITION_vs_CONTROL.genes_without_depth.tsv.gz`
 

@@ -8,6 +8,58 @@ with the project lead's approval.
 
 Entry format: a dated heading, a status line, the decision, and the reason.
 
+## 2026-12-01: A lighter README, `--help`, and report captions
+
+Status: accepted (project lead, choosing items 1.1, 1.2, and 1.4 of an external review)
+
+An external review (Gemini) found the README, `--help`, and the report's
+figure captions heavy, and proposed further restructuring. The lead took three
+of its items, in version 0.11.2.
+
+**Taken**
+- **README.** It is a quick start: setup, inputs, running, common options,
+  outputs, an overview of the pipeline and its statistics, `-resume`,
+  troubleshooting, and development.
+  - The version notes moved to `CHANGELOG.md`, newest first.
+  - The caveats in reading APA patterns moved to `docs/output_columns.md`,
+    after the pattern rules, and the README points to them. This supersedes
+    the README as their place in "Gene-level APA patterns and refined
+    terminal exons". The README keeps what other entries assign to it: the
+    seed dependence of stabilized genes' p-values, the bootstrap coverage,
+    the readthrough filter's cost, and the `-resume` behavior.
+  - The column, figure, and statistics detail it repeated was already in the
+    column guide and the design; what they lacked moved there. No new
+    document was added.
+- **`--help`.** It lists the 36 parameters a user sets before a first run:
+  the inputs, the protocol, the main thresholds, and the cluster settings. The
+  other 60 carry `"hidden": true` in the schema and appear with
+  `--help --show_hidden`. Like `help`, `show_hidden` is set only in
+  `nextflow.config`, so `resolved_params.yaml` records it beside `help`.
+  - The lead chose to show the three `statistics_bootstrap_*` resource
+    settings too, as the README's Resources table does, beside
+    `statistics_cpus` (option (b) of the overseer's question).
+    `potential_internal_priming_withheld_calls` stays hidden.
+- **Report.** Each figure has a caption of one or two sentences. The rest of
+  its old caption, and the README's notes on reading it, are in an
+  expandable "How to read it" note: notes rather than links, because the
+  report must work offline. A guide at the top links to the main sections
+  present.
+
+**Not taken**
+- `docs/methods.html` stays hand-written HTML rather than generated from
+  Markdown, at the lead's choice.
+- "Resume reruns everything from the alignment scan after any parameter
+  change" stands. Per-stage parameter files alone would not help:
+  VALIDATE_INPUTS reruns on any parameter change and writes them to new
+  paths, which Nextflow's default cache treats as new inputs.
+- Splitting `fit_usage_model.R`, `plot_usage_figures.R`, and `cli.py`, and a
+  constants file shared by Python and R. The scripts are already sectioned,
+  tests keep the copied constants in step, and neither change helps users.
+
+Reason: the README was 970 lines, `--help` printed 96 parameters, and the
+longest caption ran to about 90 words, while the rules they repeated already
+lived in the column guide and the design.
+
 ## 2026-10-05: Internal priming is checked at every merged peak of a proximal-tag PAC
 
 Status: accepted (project lead)

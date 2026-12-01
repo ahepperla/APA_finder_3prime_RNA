@@ -1,11 +1,20 @@
 import base64
+import html
 import re
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from pacusage.report import _figure_sections, _histogram_svg, build_report
+from pacusage.report import (
+    COMPARISON_FIGURES,
+    PCA_CAPTION,
+    PCA_NOTES,
+    SUMMARY_FIGURES,
+    _figure_sections,
+    _histogram_svg,
+    build_report,
+)
 from pacusage.tableio import gzip_compression, write_tsv
 
 
@@ -448,7 +457,7 @@ def test_figure_section_orders_comparisons_then_summaries(tmp_path: Path) -> Non
         "event_counts", "apa_pattern_grid", "concordance_matrix", "concordance",
         "effect_vs_coverage",
     ]
-    assert section.startswith("<section><h2>Treatment-control figures</h2>")
+    assert section.startswith("<section id='figures'><h2>Treatment-control figures</h2>")
     assert re.findall(r"<h3>(.*?)</h3>", section) == ["A vs B", "B vs A", "All comparisons"]
     assert figure_sources(section) == [encoded(stem) for stem in expected]
     assert figure_links(section) == [f"../figures/{stem}.pdf" for stem in expected]
@@ -525,6 +534,109 @@ def test_report_opens_with_the_glossary_and_the_column_guide_link(tmp_path: Path
         "<a href='https://github.com/ahepperla/APA_finder_3prime_RNA/blob/main/docs/"
         "output_columns.md'>docs/output_columns.md</a>"
     ) in main
+
+
+def test_figure_notes_follow_the_short_caption(tmp_path: Path) -> None:
+    write_figures(tmp_path, ["A_vs_B.volcano"])
+    section = _figure_sections(tmp_path)
+    caption, notes = next(
+        (caption, notes) for kind, _, caption, notes in COMPARISON_FIGURES if kind == "volcano"
+    )
+    assert (
+        f"<figcaption>{html.escape(caption)} <a href='../figures/A_vs_B.volcano.pdf'>PDF</a>"
+        f"<details><summary>How to read it</summary><p>{html.escape(notes)}</p></details>"
+        "</figcaption>"
+    ) in section
+
+
+def test_figure_captions_are_short_and_have_notes() -> None:
+    figures = [(kind, caption, notes) for kind, _, caption, notes in COMPARISON_FIGURES]
+    figures += [(kind, caption, notes) for kind, _, caption, notes in SUMMARY_FIGURES]
+    figures.append(("pau_pca", PCA_CAPTION, PCA_NOTES))
+    for kind, caption, notes in figures:
+        assert len(caption) <= 200, f"{kind}: the caption has {len(caption)} characters"
+        assert caption.endswith("."), f"{kind}: the caption is not a sentence"
+        assert notes.endswith("."), f"{kind}: the notes are empty or not a sentence"
+
+
+def test_reading_guide_links_only_to_sections_present(tmp_path: Path) -> None:
+    write_figures(tmp_path, ["A_vs_B.volcano"])
+    write_tsv(
+        [{"pac_id": "p1", "gene_id": "g1", "event_type": "increased_usage"}],
+        tmp_path / "A_vs_B.calls.tsv.gz",
+    )
+    output = tmp_path / "report" / "index.html"
+    build_report(tmp_path, output, 1)
+    report = output.read_text()
+    # Should only link to figures and results, the only sections that exist
+    hrefs = re.findall(r"href='#([^']+)'", report)
+    assert hrefs == ["figures", "results"]
+    assert report.count("id='figures'") == 1
+    assert report.count("id='results'") == 1
+    assert "<nav class='guide'" in report
+    assert report.index("<nav class='guide'") < report.index("id='figures'")
+
+
+def test_reading_guide_links_every_main_section(tmp_path: Path) -> None:
+    qc = tmp_path / "qc"
+    qc.mkdir()
+    write_tsv(
+        [{"check": "sample_sheet", "status": "PASS"}],
+        qc / "input_validation.tsv",
+    )
+    write_tsv(
+        [
+            {
+                "gene_id": "g1",
+                "pac_id": "pac-1",
+                "pac_pvalue": 0.01,
+                "model_status": "fitted",
+                "zero_boundary_unstable": False,
+                "bootstrap_successes": 10,
+                "delta_pau_ci_low": 0.1,
+                "delta_pau_ci_high": 0.3,
+            }
+        ],
+        tmp_path / "A_vs_B.pacs.tsv.gz",
+    )
+    write_figures(tmp_path, ["A_vs_B.volcano"])
+    write_tsv(
+        [{"pac_id": "p1", "gene_id": "g1", "event_type": "increased_usage"}],
+        tmp_path / "A_vs_B.calls.tsv.gz",
+    )
+    write_tsv(
+        [{"gene_id": "g1", "gene_name": "G1", "gene_fdr": 0.01}],
+        tmp_path / "A_vs_B.genes.tsv.gz",
+    )
+    write_tsv(
+        [{"sample_id": "S1", "primary_motif_class": "canonical", "score": 0.5}],
+        tmp_path / "motif_scores.tsv",
+    )
+    output = tmp_path / "report" / "index.html"
+    build_report(tmp_path, output, 1)
+    report = output.read_text()
+
+    hrefs = re.findall(r"href='#([^']+)'", report)
+    assert hrefs == ["quality-control", "model-diagnostics", "figures", "results", "top-genes",
+                     "polya-signals"]
+
+    for section_id, section_title in [
+        ("quality-control", "<h2>Input checks</h2>"),
+        ("model-diagnostics", "<h2>Model diagnostics</h2>"),
+        ("figures", "<h2>Treatment-control figures</h2>"),
+        ("results", "<h2>A vs B: PACs with a call</h2>"),
+        ("top-genes", "<h2>Genes with the lowest gene FDR</h2>"),
+        ("polya-signals", "<h2>PolyA-signal usage by sample</h2>"),
+    ]:
+        assert f"<section id='{section_id}'>{section_title}" in report
+
+
+def test_reading_guide_with_no_sections(tmp_path: Path) -> None:
+    output = tmp_path / "report" / "index.html"
+    build_report(tmp_path, output, 1)
+    report = output.read_text()
+    assert "<nav class='guide'" in report
+    assert "href='#" not in report
 
 
 def test_report_with_figures_is_byte_identical_across_runs(tmp_path: Path) -> None:

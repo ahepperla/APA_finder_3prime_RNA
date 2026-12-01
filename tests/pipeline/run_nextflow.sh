@@ -9,6 +9,22 @@ rm -rf results-test
 scratch_root="$(mktemp -d)"
 trap 'rm -rf "${scratch_root}"' EXIT
 
+# --help lists the common parameters; --help --show_hidden lists every one.
+help_root="${scratch_root}/help"
+mkdir -p "${help_root}"
+help_text="$(cd "${help_root}" && nextflow run "${project_dir}" --help)"
+all_help_text="$(cd "${help_root}" && nextflow run "${project_dir}" --help --show_hidden)"
+grep -q -- '--library_profile' <<<"${help_text}" \
+  || { echo "--help does not list library_profile" >&2; exit 1; }
+grep -q -- 'Run with --help --show_hidden to list all 96 parameters.' <<<"${help_text}" \
+  || { echo "--help does not say how to list every parameter" >&2; exit 1; }
+if grep -q -- '--dm_zero_sensitivity_repeats' <<<"${help_text}"; then
+  echo "--help lists a hidden parameter" >&2
+  exit 1
+fi
+grep -q -- '--dm_zero_sensitivity_repeats' <<<"${all_help_text}" \
+  || { echo "--help --show_hidden does not list every parameter" >&2; exit 1; }
+
 Rscript tests/r/test_usage_model.R scripts/fit_usage_model.R
 Rscript tests/r/test_usage_model_simulation.R scripts/fit_usage_model.R
 Rscript tests/r/test_usage_figures.R scripts/plot_usage_figures.R scripts/fit_usage_model.R

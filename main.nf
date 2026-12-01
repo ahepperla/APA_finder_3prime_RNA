@@ -2,7 +2,7 @@
 
 include { PACUSAGE } from './workflows/pacusage'
 
-def helpMessage() {
+def helpMessage(boolean showHidden) {
     def schema = new groovy.json.JsonSlurper()
         .parse(file("${projectDir}/nextflow_schema.json"))
     def lines = [
@@ -13,13 +13,25 @@ def helpMessage() {
         '  nextflow run /path/to/pacusage -profile local,conda -params-file analysis.yaml -resume',
         ''
     ]
+    def total = 0
     schema.definitions.each { sectionName, group ->
+        total += group.properties.size()
+        def shown = group.properties.findAll { name, definition ->
+            showHidden || !definition.hidden
+        }
+        if (!shown) {
+            return
+        }
         lines << "${group.title}:"
-        group.properties.each { name, definition ->
+        shown.each { name, definition ->
             def defaultText = definition.containsKey('default') ?
                 " [default: ${definition.default}]" : ''
             lines << "  --${name.padRight(38)} ${definition.description ?: ''}${defaultText}"
         }
+        lines << ''
+    }
+    if (!showHidden) {
+        lines << "Run with --help --show_hidden to list all ${total} parameters."
         lines << ''
     }
     lines.join('\n')
@@ -27,7 +39,8 @@ def helpMessage() {
 
 workflow {
     if (params.help) {
-        log.info helpMessage()
+        // Nextflow 25.10 and later pass command-line values as strings.
+        log.info helpMessage(params.show_hidden.toString() == 'true')
     } else {
         PACUSAGE()
     }

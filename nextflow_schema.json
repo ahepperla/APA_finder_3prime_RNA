@@ -122,16 +122,19 @@
           "description": "Minimum mapping quality for a read to count."
         },
         "require_unique": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "Skip reads whose NH tag reports more than one alignment."
         },
         "require_proper_pair": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "For paired-end data, require the proper-pair flag."
         },
         "exclude_duplicates": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "Skip reads flagged as duplicates."
@@ -151,6 +154,7 @@
       "type": "object",
       "properties": {
         "min_replicates_per_condition": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 2,
@@ -166,18 +170,21 @@
           "description": "error stops a run with too few replicates; warn marks its comparisons exploratory and suppresses confirmed gained and lost calls."
         },
         "strand_min_informative_fragments": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 10000,
           "description": "Reads over unambiguous exons needed to infer strandedness."
         },
         "strand_max_sampled_fragments": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 200000,
           "description": "Reservoir size for strandedness inference."
         },
         "strand_decision_fraction": {
+          "hidden": true,
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 1,
@@ -185,18 +192,21 @@
           "description": "Share of informative reads in one orientation needed to call strandedness."
         },
         "calibration_min_genes": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 100,
           "description": "Calibration genes (genes whose transcripts share one annotated end) each sample needs."
         },
         "calibration_max_distance": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 1000,
           "description": "Largest distance (nt) from an annotated end at which a read end counts toward calibration; also the kernel's half-width."
         },
         "calibration_quantile_low": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -204,6 +214,7 @@
           "description": "Lower quantile of the calibration offsets; with the upper one it bounds the central interval."
         },
         "calibration_quantile_high": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -211,6 +222,7 @@
           "description": "Upper quantile of the calibration offsets."
         },
         "calibration_min_kernel_correlation": {
+          "hidden": true,
           "type": "number",
           "minimum": -1,
           "maximum": 1,
@@ -218,24 +230,28 @@
           "description": "Minimum leave-one-sample-out kernel correlation for an evidence source to be usable."
         },
         "calibration_min_model_margin": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "default": 0.1,
           "description": "For generic_3prime, how far the best source's median correlation must exceed the runner-up's."
         },
         "exact_max_median_abs_offset": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "default": 2,
           "description": "Largest absolute median offset (nt) classified as an exact boundary."
         },
         "exact_max_central_width": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "default": 12,
           "description": "Widest central interval (nt) classified as an exact boundary."
         },
         "exact_min_boundary_fraction": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -243,6 +259,7 @@
           "description": "Share of read ends within 1 nt of the annotated end needed for an exact boundary."
         },
         "proximal_min_median_upstream_offset": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "default": 3,
@@ -255,30 +272,35 @@
       "type": "object",
       "properties": {
         "pac_seed_radius": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 2,
           "description": "Radius (nt) over which exact-boundary seeds are ranked."
         },
         "pac_cluster_radius": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 12,
           "description": "Radius (nt) an exact-boundary PAC claims around its seed; also the assignment radius when counting."
         },
         "pac_min_total_count": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 10,
           "description": "Reads a candidate PAC needs across all samples."
         },
         "pac_min_sample_count": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 2,
           "description": "Reads a sample needs at a candidate to count as supporting it."
         },
         "pac_min_supporting_samples": {
+          "hidden": true,
           "anyOf": [
             {
               "type": "number",
@@ -294,18 +316,21 @@
           "description": "Required qualifying support within at least one condition. Values in (0, 1) are fractions of that condition's samples, rounded up; whole numbers are absolute sample counts."
         },
         "known_pac_rescue_total": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 5,
           "description": "Reads a known PAC needs to be kept as known_rescue_only when it misses pac_min_total_count."
         },
         "known_pac_match_radius": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 12,
           "description": "Distance (nt) within which a PAC matches a known PAC."
         },
         "proximal_kernel_overlap_threshold": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -313,58 +338,68 @@
           "description": "Kernel self-overlap at which two proximal-tag peaks count as resolved; it sets the minimum resolvable separation."
         },
         "proximal_assignment_likelihood_ratio": {
+          "hidden": true,
           "type": "number",
           "minimum": 1,
           "default": 3,
           "description": "How many times likelier the best PAC must be than the next for a proximal-tag read to be assigned."
         },
         "proximal_bin_size": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 25,
           "description": "Bin width in nucleotides for proximal-tag regional peak discovery."
         },
         "internal_exon_end_filter": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "For proximal-tag libraries, reject candidates made by reads ending at the 3' end of an internal exon in the annotation."
         },
         "constitutive_readthrough_filter": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "For proximal-tag libraries, reject candidates whose reads end in an exon block that reads splice directly onward from, in every condition that supports the candidate."
         },
         "constitutive_readthrough_min_junction_count": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 2,
           "description": "Splice-continuation reads, pooled over a supporting condition's samples, that show the condition splices onward from the exon block."
         },
         "max_downstream_distance": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 5000,
           "description": "Largest distance (nt) past a gene's end at which a PAC is still assigned to that gene."
         },
         "pas_scan_upstream_far": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 50,
           "description": "Far edge (nt upstream of the PAC) of the window scanned for PAS motifs."
         },
         "pas_scan_upstream_near": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 5,
           "description": "Near edge (nt upstream of the PAC) of the PAS scan window."
         },
         "pas_core_upstream_far": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 35,
           "description": "Far edge of the core window where a PAS motif is expected."
         },
         "pas_core_upstream_near": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 10,
@@ -380,18 +415,21 @@
           "description": "Optional TSV of motif, class, and priority that replaces the built-in PAS catalog."
         },
         "internal_priming_window": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 20,
           "description": "Genomic window (nt) downstream of a PAC checked for internal priming: past an exact-boundary PAC's coordinate, or past each merged peak of a proximal-tag PAC."
         },
         "internal_priming_max_a_run": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 6,
           "description": "Longest A run in that window before a PAC is flagged as possible internal priming. For a proximal-tag PAC, a run counts up to half of proximal_bin_size farther past the window."
         },
         "internal_priming_max_a_fraction": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -411,12 +449,14 @@
           "description": "Reads a gene needs across a comparison family to be tested. Motif scores and the report's PAU QC use genes with this many reads in every sample."
         },
         "min_site_count": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 5,
           "description": "Reads a PAC needs across a comparison family to be tested."
         },
         "min_site_usage": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -424,30 +464,35 @@
           "description": "Share of its gene's reads a PAC needs in a sample for that sample to count toward min_site_usage_samples."
         },
         "min_site_usage_samples": {
+          "hidden": true,
           "type": ["integer", "null"],
           "minimum": 1,
           "default": null,
           "description": "Samples of a comparison family, from any of its conditions, in which a PAC needs min_site_usage of its gene's reads to be tested. Empty, the default, uses the size of the family's smallest condition, as in the DRIMSeq workflow; never more than the family's samples."
         },
         "min_site_usage_dropouts": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 0,
           "description": "Samples the default count may be short of, to allow for a bad replicate: a PAC then needs min_site_usage in the smallest condition's size less this, never fewer than 2 (or than the smallest condition, if it has fewer). Cannot be combined with min_site_usage_samples."
         },
         "min_site_usage_gene_reads": {
+          "hidden": true,
           "type": "integer",
           "minimum": 0,
           "default": 10,
           "description": "Reads at the gene a sample needs before it can count toward min_site_usage_samples. A comparison also tests a gene only when each of its groups has event_min_supporting_samples samples (or all of a smaller group) with this many reads at the gene's tested PACs; the genes it skips are listed in CONDITION_vs_CONTROL.genes_without_depth.tsv.gz."
         },
         "min_group_gene_cpm": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "default": 0,
           "description": "Optional expression floor for a comparison's depth rule: a sample counts toward its group's depth only when it also has at least this many reads per million of its assigned reads at the gene's tested PACs. 0, the default, turns it off, leaving the read count alone."
         },
         "min_test_supporting_samples": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 2,
@@ -496,6 +541,7 @@
           "description": "Parametric bootstrap replicates for change-in-PAU intervals; 0 skips the intervals."
         },
         "dm_bootstrap_min_success_fraction": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -503,28 +549,33 @@
           "description": "Share of bootstrap replicates that must succeed for an interval to be reported."
         },
         "dm_bootstrap_include_candidates": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "Also calculate bootstrap intervals for pre-statistical gained/lost candidates. Set false to retain intervals only for genes passing gene_fdr."
         },
         "dm_zero_sensitivity_repeats": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 5,
           "description": "Refits, with zero counts perturbed, for genes that have a group without reads for a PAC."
         },
         "dm_zero_max_delta_pau_spread": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "default": 0.02,
           "description": "Largest spread of change in PAU across those refits before a PAC is flagged zero_boundary_unstable."
         },
         "random_seed": {
+          "hidden": true,
           "type": "integer",
           "default": 1729,
           "description": "Seed for every random step; a run is reproducible for a given seed and atlas."
         },
         "event_min_treatment_pau": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -532,6 +583,7 @@
           "description": "Fitted PAU a PAC needs in the gaining group for a gained or lost call. A gene's main last exon needs as much in both groups for delta_utr_distal_share."
         },
         "active_pac_min_pau": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -539,6 +591,7 @@
           "description": "Fitted PAU a PAC needs in a group to count as one of its gene's active PACs, for active_pacs_change. The default matches min_abs_delta_pau, so a PAC whose usage falls from active in one group to none in the other changes by enough to be called gained or lost."
         },
         "event_max_control_pau": {
+          "hidden": true,
           "type": "number",
           "minimum": 0,
           "maximum": 1,
@@ -546,29 +599,34 @@
           "description": "Highest fitted PAU in the other group for a gained or lost call."
         },
         "event_min_supporting_samples": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 2,
           "description": "Samples with reads a group needs for a PAC to count as detected there. It is also the number of samples, or all of a smaller group, that each group needs with min_site_usage_gene_reads reads at a gene for a comparison to test it."
         },
         "potential_internal_priming_withheld_calls": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "Let a gain or loss withheld only because its PAC is flagged for possible internal priming support the _potential_internal_priming APA patterns."
         },
         "motif_preference_min_genes": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 50,
           "description": "Informative genes each sample of a comparison needs for a motif class to be tested."
         },
         "motif_kmer_length": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 6,
           "description": "k for the exploratory k-mer enrichment."
         },
         "run_kmer_enrichment": {
+          "hidden": true,
           "type": "boolean",
           "default": true,
           "description": "Run the exploratory k-mer enrichment."
@@ -643,12 +701,14 @@
           "description": "Slurm quality of service (--qos)."
         },
         "slurm_queue_size": {
+          "hidden": true,
           "type": "integer",
           "minimum": 1,
           "default": 100,
           "description": "Most jobs Nextflow keeps queued at once."
         },
         "slurm_submit_rate": {
+          "hidden": true,
           "type": "string",
           "default": "10 sec",
           "description": "Job submission rate limit, for example '10 sec'."

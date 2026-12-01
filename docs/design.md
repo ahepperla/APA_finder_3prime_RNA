@@ -61,7 +61,10 @@ Follow the nf-core parameter model:
 - explicit command-line values such as `--min_mapq 30` override the YAML;
 - an optional `-c institution.config` supplies site-specific Nextflow settings;
 - the resolved parameters are printed and saved;
-- `--help` is generated from a parameter schema.
+- `--help` is generated from the parameter schema. It lists the common
+  parameters; those marked `"hidden": true` in the schema, which tune the
+  read filters, calibration, discovery, the statistics, and job submission,
+  appear only with `--help --show_hidden`.
 
 The run must work without network access after environments or containers have
 been prepared.
@@ -1098,7 +1101,10 @@ family:
 5. Repeat the stabilized fit `dm_zero_sensitivity_repeats` times. Write back
    medians of the repeats: proportions, precision, and likelihood ratios, with
    p-values from the median likelihood ratio. A gene needs at least 80 percent
-   of repeats to succeed.
+   of repeats to succeed. The seeded values decide how far a stabilized gene's
+   precision and p-values move: with another seed they can move by orders of
+   magnitude while its delta PAU barely moves (2026-09-27 decision), so the
+   README says to read them alongside `model_status`.
 6. Record that stabilization was used (`model_status`
    `fitted_with_zero_count_stabilization`; an unstabilized fit is `fitted`).
    Never write the perturbed values to a count or PAU output.
@@ -1403,9 +1409,14 @@ Produce a static HTML report with:
 - top genes for every condition-versus-control test;
 - per-gene plots of mean observed PAU per condition, for the genes with the
   most reads;
-- the treatment-control figures below, embedded as PNGs.
+- the treatment-control figures below, embedded as PNGs. Each has a caption
+  of one or two sentences, with the rest of its explanation in an expandable
+  "How to read it" note.
 
-The report must remain usable after being copied off the cluster.
+A short guide at the top says to read any warning first, then the quality
+checks, then the results, and links to the main sections the report has. The
+report must remain usable after being copied off the cluster, so the notes
+are part of it rather than links to the documentation.
 
 `scripts/plot_usage_figures.R` draws the figures with ggplot2, as PDF and PNG,
 into `figures/`. They show the calls in the `.pacs` and `.genes` tables and
@@ -1417,7 +1428,8 @@ make no calls of their own. For each comparison:
   axis. Each gene is labeled once, at its shift's to-PAC, or at its from-PAC
   when only that side has a confirmed call. Up to 20 genes on each side are
   labeled, the most significant first and the larger change first among
-  equal p-values.
+  equal p-values. PACs without a p-value, such as unstable zero-boundary
+  fits, are counted in the subtitle.
 - **distal usage:** each tested gene's distal PAC, its most 3' tested PAC in
   a last exon or downstream, with its fitted usage in the control against
   the treatment. `direction` is that PAC's own confirmed call (`distal_up`,
@@ -1452,7 +1464,8 @@ Across comparisons:
   PAU against the reads at its gene's tested PACs in the less-covered group.
 - **shared APA patterns:** `apa_pattern_grid` draws genes with an APA pattern
   in at least two comparisons against the comparisons. A `*` marks a cell
-  whose pattern only flagged PACs support.
+  whose pattern only flagged PACs support. White is no pattern, and grey a
+  gene the comparison did not test.
   - At most 50 genes are drawn, most shared first, then by best gene FDR.
   - `apa_patterns_by_comparison.tsv.gz` has every tested gene.
 - **concordance:** `concordance` plots, for each pair of comparisons, each
@@ -1482,11 +1495,20 @@ These figures set each comparison's own results side by side. They make no
 treatment-versus-treatment test, so every call remains a comparison with the
 direct control.
 
-PDFs are written without dates or a producer, so reruns reproduce them byte
-for byte. ggrepel places the labels: its search starts from a fixed seed and
-has no time limit, which would otherwise make the layout depend on the
-machine's speed. Uncalled PACs are drawn as a density above 5,000 per panel,
-on a log scale, which keeps real-data figures small.
+PDFs are written without dates or a producer, in the standard Helvetica
+font, which is not embedded, so reruns reproduce them byte for byte. PNG
+rendering depends on the machine's fonts, so PNGs match between reruns on the
+same machine with the same image or environment. ggrepel places the labels:
+each starts a little off its point, joined to it by a line, and on the
+distal-usage plot toward the open middle of its half. Its search starts from
+a fixed seed and has no time limit, which would otherwise make the layout
+depend on the machine's speed. Uncalled PACs are drawn as a density above
+5,000 per panel, on a log scale, which keeps real-data figures small.
+
+Comparison titles over 30 characters take two or more lines on facet strips
+and count axes, and a condition name over 30 characters breaks after an
+underscore, hyphen, or period. The PCA lists its conditions beside the panel,
+20 to a column, and widens for each column.
 
 ## Outputs
 
@@ -1581,6 +1603,7 @@ pacusage/
   nextflow.config
   nextflow_schema.json
   README.md
+  CHANGELOG.md
   pyproject.toml
   workflows/              # top-level workflow composition
   subworkflows/local/     # preparation, discovery, quantification, statistics

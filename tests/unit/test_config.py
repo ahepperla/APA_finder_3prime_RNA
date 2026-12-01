@@ -9,6 +9,45 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MAX_HOURS = 72
 
+SHOWN_PARAMETERS = {
+    "input",
+    "outdir",
+    "assembly",
+    "fasta",
+    "gtf",
+    "known_pacs",
+    "chromosome_aliases",
+    "layout",
+    "strandedness",
+    "library_profile",
+    "endpoint_model",
+    "evidence_source",
+    "min_mapq",
+    "excluded_contigs",
+    "insufficient_replicates_policy",
+    "pas_motif_catalog",
+    "model_covariates",
+    "min_gene_total",
+    "gene_fdr",
+    "site_fdr",
+    "min_abs_delta_pau",
+    "apa_pattern_min_change",
+    "dm_bootstrap_replicates",
+    "save_prepared_reference",
+    "save_prepared_alignments",
+    "save_intermediates",
+    "statistics_cpus",
+    "statistics_bootstrap_cpus",
+    "statistics_bootstrap_batch_size",
+    "statistics_bootstrap_max_forks",
+    "slurm_account",
+    "slurm_partition",
+    "slurm_qos",
+    "scratch",
+    "bind_paths",
+    "container",
+}
+
 
 def label_blocks(config_text: str) -> dict[str, str]:
     """The body of each ``withLabel: name { ... }`` block (no nested braces)."""
@@ -50,4 +89,19 @@ def test_nextflow_config_defaults_match_the_schema() -> None:
         value = value.replace('"${projectDir}/', '"')
         observed[key] = json.loads(value.replace("'", '"'))
     observed.pop("help")
+    observed.pop("show_hidden")
     assert observed == expected
+
+
+def test_help_shows_the_common_parameters_and_hides_the_rest() -> None:
+    schema = json.loads((ROOT / "nextflow_schema.json").read_text())
+    groups = schema["definitions"].values()
+    properties = {key: spec for group in groups for key, spec in group["properties"].items()}
+    required = {key for group in groups for key in group.get("required", [])}
+    shown = {key for key, spec in properties.items() if not spec.get("hidden")}
+    assert shown == SHOWN_PARAMETERS
+    assert required <= shown
+    for key, spec in properties.items():
+        assert spec.get("hidden", True) is True, f"{key}: hidden must be true or absent"
+        if spec.get("hidden"):
+            assert "default" in spec, f"{key}: a hidden parameter needs a default"

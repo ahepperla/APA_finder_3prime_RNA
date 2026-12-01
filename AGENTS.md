@@ -36,6 +36,10 @@ coverage before making broad or negative structural claims.
   defaults, and descriptions.
   - `nextflow.config` repeats the defaults, and `tests/unit/test_config.py`
     keeps the two in step.
+  - `--help` lists only the parameters without `"hidden": true` in the
+    schema; `--help --show_hidden` lists every one. `test_config.py` pins the
+    shown set. `help` and `show_hidden` only print the list: they are set in
+    `nextflow.config` alone, not in the schema.
   - VALIDATE_INPUTS resolves and validates the parameters once, against the
     staged schema.
   - Later steps read `resolved_params.yaml` as it is. The exception is

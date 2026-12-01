@@ -12,87 +12,105 @@ import numpy as np
 import pandas as pd
 
 # Figures drawn by scripts/plot_usage_figures.R, in report order, as
-# (kind, label, caption). The numbers are drawn in the figures themselves.
+# (kind, label, caption, notes). The numbers are drawn in the figures themselves.
 COMPARISON_FIGURES = (
     (
         "volcano",
         "Volcano plot",
-        "Each point is a tested PAC: its change in fitted PAU against its PAC-level "
-        "p-value. Colored points have a confirmed call and open circles a candidate "
-        "call; grey PACs have no PAC call. Triangles at the top have p-values of 0. "
-        "A gene's usage that moves between PACs is a gain at one and a loss at others, "
-        "so each shift shows on both sides. Each gene is labeled once, at the PAC its "
-        "usage moved to, or at the one it moved from when only that side has a "
-        "confirmed call; up to 20 genes on each side.",
+        "Each tested PAC's change in fitted PAU against its PAC-level p-value; colored "
+        "points are confirmed calls and open circles candidates.",
+        "Grey PACs have no PAC call; with more than 5,000 in a panel they are drawn as a "
+        "density, on a log scale. Triangles at the top have p-values of 0. The y-axis is "
+        "the raw p-value, because pac_fdr is missing outside screened genes. A gene's "
+        "usage that moves between PACs is a gain at one and a loss at others, so each "
+        "shift shows on both sides. Each gene is labeled once, at the PAC its usage moved "
+        "to, or at the one it moved from when only that side has a confirmed call; up to "
+        "20 genes on each side.",
     ),
     (
         "distal_usage",
         "Distal PAC usage",
-        "Each point is a tested gene: the fitted usage of its most 3' tested PAC in the "
-        "last exon or downstream of the gene, control against treatment. Colors show the gene's "
-        "APA pattern from the .genes table; filled points have a confirmed call at the "
-        "distal PAC, and diamonds mark a pattern that only PACs flagged for possible "
-        "internal priming support. Up to 20 genes whose distal PAC rose and 20 whose "
-        "distal PAC fell, the largest changes, are labeled.",
+        "Each tested gene's distal PAC, its most 3' tested PAC in the last exon or "
+        "downstream of the gene: its fitted usage in the control against the treatment, "
+        "colored by the gene's APA pattern.",
+        "The colors come from apa_pattern in the .genes table, the first pattern when a "
+        "gene has several. Filled points have a confirmed call at the distal PAC, and "
+        "diamonds mark a pattern that only PACs flagged for possible internal priming "
+        "support. A distal PAC can fall because usage moved to a tandem site or into an "
+        "intron; the color tells which. Up to 20 genes whose distal PAC rose and 20 whose "
+        "distal PAC fell, the largest changes, are labeled. figures/CONDITION_vs_CONTROL"
+        ".distal_usage.tsv.gz lists the genes, with the distal PAC's own call as "
+        "direction.",
     ),
     (
         "shifts_by_gene_region",
         "Shifts by gene region",
-        "Each gene with a confirmed PAC call, counted once, by the gene regions its usage "
-        "moved from and to: the shift_ columns of the .genes table. Left of zero, shifts "
-        "to a more proximal PAC; right of zero, to a more distal one. Every comparison's "
-        "figure has the same rows.",
+        "Each gene with a confirmed PAC call, counted once by the gene regions its usage "
+        "moved from and to; shifts to a more proximal PAC are left of zero, to a more "
+        "distal one right.",
+        "The regions are the shift_ columns of the .genes table: a row such as Last exon "
+        "-> Intron counts moves to intronic polyadenylation. Every comparison's figure has "
+        "the same rows, the region pairs that shifts take in any comparison.",
     ),
 )
 SUMMARY_FIGURES = (
     (
         "event_counts",
         "Events per comparison",
+        "Genes in each comparison, counted by their PAC calls and gene events, by why "
+        "depth left them untested, and by APA pattern.",
         "Each gene counts once by its PAC calls: a confirmed gain and loss, a gain, a "
-        "loss, changes in usage only, or candidate calls only. Gene events count "
-        "genes that pass the gene-level screen, from the dominant_switch and "
-        "active_pacs_change columns of the .genes tables. The middle panel counts the "
-        "genes each comparison left untested for depth, from its genes_without_depth "
-        "table: turned off, turned on, or too low to test. The lower panel counts genes "
-        "per APA pattern (apa_pattern); a gene with two patterns counts in both. It "
-        "counts them with all tested PACs, unflagged and flagged; for the patterns "
-        "unflagged PACs support; and for those that only PACs flagged for possible "
-        "internal priming support, the _potential_internal_priming patterns.",
+        "loss, changes in usage only, or candidate calls only. Gene events count genes "
+        "that pass the gene-level screen, from the dominant_switch and active_pacs_change "
+        "columns of the .genes tables. The middle panel counts the genes each comparison "
+        "left untested for depth, from its genes_without_depth table: turned off, turned "
+        "on, or too low to test. The lower panel counts genes per APA pattern (apa_pattern"
+        "); a gene with two patterns counts in both. It counts them with all tested PACs, "
+        "unflagged and flagged; for the patterns unflagged PACs support; and for those "
+        "that only PACs flagged for possible internal priming support, the "
+        "_potential_internal_priming patterns. Each count with all tested PACs is the sum "
+        "of the other two.",
     ),
     (
         "apa_pattern_grid",
         "APA patterns shared between comparisons",
-        "Genes with an APA pattern in two or more comparisons, up to 50: those shared by "
-        "the most comparisons first, then by best gene FDR. Each cell shows the gene's "
-        "first pattern in that comparison: a + marks two or more, and a * a pattern that "
-        "only PACs flagged for possible internal priming support. Grey marks a gene not "
-        "tested there. figures/apa_patterns_by_comparison.tsv.gz lists every tested gene.",
+        "Genes with an APA pattern in two or more comparisons, and each gene's first "
+        "pattern in each comparison.",
+        "Up to 50 genes are drawn: those shared by the most comparisons first, then by "
+        "best gene FDR. A + marks two or more patterns, and a * a pattern that only PACs "
+        "flagged for possible internal priming support. White marks no pattern, and grey "
+        "a gene not tested there. figures/apa_patterns_by_comparison.tsv.gz lists every "
+        "tested gene.",
     ),
     (
         "concordance_matrix",
         "Correlation between comparisons",
         "Pearson correlation of the change in PAU at the PACs that two comparisons both "
-        "tested, each pair once, below the diagonal. Comparisons against the same "
-        "control share its estimate, so they "
-        "correlate positively without any shared biology. Chained comparisons, where one's "
-        "treatment is the other's control, estimate that condition from the same samples "
-        "with opposite signs, so they correlate negatively.",
+        "tested, each pair once, below the diagonal.",
+        "Comparisons against the same control share its estimate, so they correlate "
+        "positively without any shared biology. Chained comparisons, where one's treatment "
+        "is the other's control, estimate that condition from the same samples with "
+        "opposite signs, so they correlate negatively; a rescue that reverses a treatment "
+        "gives a strongly negative r partly for that reason. figures/concordance.tsv.gz "
+        "gives each pair's relation and r.",
     ),
     (
         "concordance",
         "Concordance between comparisons",
-        "A matrix with a panel for each pair of comparisons: each PAC tested in both, its "
-        "change in PAU in the column's comparison against the row's. Colored PACs have a "
-        "confirmed call in both comparisons or in one. Solid lines are y = x and dashed "
-        "lines y = -x. With more than six comparisons, only pairs that share a control or "
-        "a condition are drawn.",
+        "For each pair of comparisons, each PAC tested in both: its change in PAU in the "
+        "column's comparison against the row's.",
+        "Colored PACs have a confirmed call in both comparisons or in one. Solid lines are "
+        "y = x and dashed lines y = -x. Each panel gives Pearson r and the number of "
+        "PACs; read r with the pair's relation, as for the correlation matrix. With more "
+        "than six comparisons, only pairs that share a control or a condition are drawn.",
     ),
     (
         "effect_vs_coverage",
         "Change in usage against gene coverage",
-        "Change in fitted PAU against the reads at the gene in the less-covered group, "
-        "one panel per comparison. The dashed line is min_gene_total, the coverage a "
-        "gained or lost call requires.",
+        "Change in fitted PAU against the reads at the gene in the less-covered group, one "
+        "panel per comparison.",
+        "The dashed line is min_gene_total, the coverage a gained or lost call requires. "
+        "Calls driven by low coverage would cluster on the left.",
     ),
 )
 COLUMN_GUIDE_URL = (
@@ -105,11 +123,41 @@ GLOSSARY = (
     "PACs changed. The column guide explains every column: "
 )
 PCA_CAPTION = (
-    "Each point is a sample, placed by its observed PAU at the PACs of genes with at "
-    "least min_gene_total reads in every sample, each PAC centered across samples. "
-    "Replicates should sit together; samples that separate by condition differ in PAC "
-    "usage. figures/pau_pca.tsv has the coordinates."
+    "Samples on the first two principal components of observed PAU; replicates should sit "
+    "together."
 )
+PCA_NOTES = (
+    "Each point is a sample, placed by its observed PAU at the PACs of genes with at "
+    "least min_gene_total reads in every sample, each PAC centered across samples, with "
+    "no zero-filling or pseudocounts. Samples that separate by condition differ in PAC "
+    "usage. When every sample ID starts with its condition's name, the labels leave the "
+    "name out. figures/pau_pca.tsv has the coordinates and the variance each component "
+    "explains."
+)
+# Sections the reading guide links to, in report order, as (id, link text).
+GUIDE_LINKS = (
+    ("quality-control", "Quality control"),
+    ("model-diagnostics", "Model diagnostics"),
+    ("figures", "Figures"),
+    ("results", "Results tables"),
+    ("top-genes", "Top genes"),
+    ("polya-signals", "PolyA signals"),
+)
+
+
+def _reading_guide(body: str) -> str:
+    """Where to start, with links to the main sections this report has."""
+    links = " &middot; ".join(
+        f"<a href='#{anchor}'>{html.escape(text)}</a>"
+        for anchor, text in GUIDE_LINKS
+        if f"id='{anchor}'" in body
+    )
+    jump = f" Jump to: {links}." if links else ""
+    return (
+        "<nav class='guide' aria-label='Report sections'><strong>How to read this report:"
+        "</strong> read any warning first, then the quality checks, then the results."
+        f"{jump}</nav>"
+    )
 
 
 def build_report(
@@ -121,6 +169,7 @@ def build_report(
         _table_section(
             "Input checks", _locate(root, "input_validation.tsv"),
             description="Each sample and file check, with PASS or the problem found.",
+            anchor="quality-control",
         ),
         _table_section(
             "Reference genome preparation", _locate(root, "reference_preparation.tsv"),
@@ -176,6 +225,7 @@ def build_report(
             "PolyA-signal usage by sample", _locate(root, "motif_scores.tsv"),
             description="Each sample's usage of PACs grouped by the polyA-signal hexamer "
             "upstream of them.",
+            anchor="polya-signals",
         ),
         _motif_sections(root),
     ]
@@ -184,6 +234,7 @@ def build_report(
         f"<p class='chart-note'>{html.escape(GLOSSARY)}"
         f"<a href='{COLUMN_GUIDE_URL}'>docs/output_columns.md</a>.</p>"
     )
+    guide = _reading_guide(body)
     document = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -246,11 +297,16 @@ figure {{ margin:0; }}
 figure img {{ display:block; width:100%; height:auto; border:1px solid var(--line);
   background:white; }}
 figcaption {{ color:var(--muted); font-size:12px; margin-top:6px; }}
+.guide {{ margin:0 0 20px; padding:10px 14px; background:var(--paper); border:1px solid var(--line);
+  border-left:4px solid var(--accent); }}
+.guide a {{ color:var(--accent); }}
+figcaption details {{ margin-top:4px; }}
+figcaption summary {{ cursor:pointer; color:var(--accent); }}
 </style>
 </head>
 <body>
 <header><h1>PACusage</h1><p>Polyadenylation site discovery and usage analysis</p></header>
-<main>{glossary}
+<main>{glossary}{guide}
 {body}</main>
 <script>
 for (const input of document.querySelectorAll('[data-table-filter]')) {{
@@ -299,7 +355,9 @@ def _calibration_warning_section(path: Path) -> str:
     )
 
 
-def _table_section(title: str, path: Path, limit: int = 200, description: str = "") -> str:
+def _table_section(
+    title: str, path: Path, limit: int = 200, description: str = "", anchor: str = ""
+) -> str:
     frame = _read_table(path, nrows=limit + 1)
     if frame is None:
         return ""
@@ -311,8 +369,9 @@ def _table_section(title: str, path: Path, limit: int = 200, description: str = 
         if truncated
         else ""
     )
+    section_tag = f"<section id='{anchor}'>" if anchor else "<section>"
     return (
-        f"<section><h2>{html.escape(title)}</h2>{_description(description)}"
+        f"{section_tag}<h2>{html.escape(title)}</h2>{_description(description)}"
         f"<input type='search' placeholder='Filter rows' data-table-filter='{table_id}'>"
         f"<div class='table-wrap'>{table}</div>{note}</section>"
     )
@@ -422,7 +481,7 @@ def _pau_qc_sections(root: Path, minimum_gene_total: int) -> str:
     figure = _locate(root, "pau_pca.png")
     pca = (
         "<section><h2>PAU principal components</h2><div class='chart-panel single-figure'>"
-        + _figure_html(figure, "PAU principal components", PCA_CAPTION)
+        + _figure_html(figure, "PAU principal components", PCA_CAPTION, PCA_NOTES)
         + "</div></section>"
         if figure.is_file()
         else ""
@@ -521,7 +580,7 @@ def _model_diagnostic_sections(root: Path) -> str:
     pvalues = np.concatenate(pvalue_parts) if pvalue_parts else np.asarray([], dtype=float)
     histogram = _histogram_svg(pvalues)
     return (
-        "<section><h2>Model diagnostics</h2>"
+        "<section id='model-diagnostics'><h2>Model diagnostics</h2>"
         + _description(
             "PAC tests across comparisons, how many needed stabilizing, and the spread of "
             "their p-values."
@@ -607,6 +666,7 @@ def _top_genes_section(root: Path) -> str:
         values.sort_values("gene_fdr").head(50),
         note="Across comparisons, the 50 genes with the strongest evidence that their PAC "
         "usage changed, from the .genes tables.",
+        anchor="top-genes",
     )
 
 
@@ -684,14 +744,17 @@ def _gene_svg(gene_id: str, values: pd.DataFrame) -> str:
     )
 
 
-def _frame_section(title: str, frame: pd.DataFrame, limit: int = 200, note: str = "") -> str:
+def _frame_section(
+    title: str, frame: pd.DataFrame, limit: int = 200, note: str = "", anchor: str = ""
+) -> str:
     if frame.empty:
         return ""
     table_id = "table-" + "".join(character for character in title.lower() if character.isalnum())
     table = frame.head(limit).fillna("").to_html(index=False, escape=True, table_id=table_id)
     note_html = f"<p class='empty'>{html.escape(note)}</p>" if note else ""
+    section_tag = f"<section id='{anchor}'>" if anchor else "<section>"
     return (
-        f"<section><h2>{html.escape(title)}</h2>{note_html}"
+        f"{section_tag}<h2>{html.escape(title)}</h2>{note_html}"
         f"<input type='search' placeholder='Filter rows' data-table-filter='{table_id}'>"
         f"<div class='table-wrap'>{table}</div></section>"
     )
@@ -708,14 +771,16 @@ def _figure_sections(root: Path) -> str:
     for comparison in comparisons:
         title = _comparison_title(comparison)
         figures = [
-            _figure_html(images[f"{comparison}.{kind}.png"], f"{label} for {title}", caption)
-            for kind, label, caption in COMPARISON_FIGURES
+            _figure_html(
+                images[f"{comparison}.{kind}.png"], f"{label} for {title}", caption, notes
+            )
+            for kind, label, caption, notes in COMPARISON_FIGURES
             if f"{comparison}.{kind}.png" in images
         ]
         panels.append(_figure_panel(title, figures))
     summary = [
-        _figure_html(images[f"{kind}.png"], label, caption)
-        for kind, label, caption in SUMMARY_FIGURES
+        _figure_html(images[f"{kind}.png"], label, caption, notes)
+        for kind, label, caption, notes in SUMMARY_FIGURES
         if f"{kind}.png" in images
     ]
     if summary:
@@ -723,7 +788,7 @@ def _figure_sections(root: Path) -> str:
     if not panels:
         return ""
     return (
-        "<section><h2>Treatment-control figures</h2>"
+        "<section id='figures'><h2>Treatment-control figures</h2>"
         "<p class='chart-note'>Drawn from each comparison's .pacs and .genes tables. "
         "The same figures are in figures/ as vector PDFs.</p>" + "".join(panels) + "</section>"
     )
@@ -736,13 +801,14 @@ def _figure_panel(title: str, figures: list[str]) -> str:
     )
 
 
-def _figure_html(path: Path, alt: str, caption: str) -> str:
+def _figure_html(path: Path, alt: str, caption: str, notes: str) -> str:
     # The report sits in report/, beside the figures/ folder that holds the PDFs.
     pdf = urllib.parse.quote(path.name.removesuffix(".png") + ".pdf")
     image = base64.b64encode(path.read_bytes()).decode("ascii")
     return (
         f"<figure><img src='data:image/png;base64,{image}' alt='{html.escape(alt)}'>"
         f"<figcaption>{html.escape(caption)} <a href='../figures/{pdf}'>PDF</a>"
+        f"<details><summary>How to read it</summary><p>{html.escape(notes)}</p></details>"
         "</figcaption></figure>"
     )
 
@@ -775,14 +841,20 @@ STATISTICS_TABLES = (
 
 
 def _statistics_sections(root: Path) -> str:
-    return "\n".join(
-        _table_section(
-            f"{_comparison_title(path.name.removesuffix(suffix))}: {label}", path,
-            description=description,
-        )
-        for suffix, label, description in STATISTICS_TABLES
-        for path in sorted(root.rglob(f"*{suffix}"))
-    )
+    sections = []
+    is_first = True
+    for suffix, label, description in STATISTICS_TABLES:
+        for path in sorted(root.rglob(f"*{suffix}")):
+            anchor = "results" if is_first else ""
+            is_first = False
+            sections.append(
+                _table_section(
+                    f"{_comparison_title(path.name.removesuffix(suffix))}: {label}", path,
+                    description=description,
+                    anchor=anchor,
+                )
+            )
+    return "\n".join(sections)
 
 
 def _motif_sections(root: Path) -> str:
