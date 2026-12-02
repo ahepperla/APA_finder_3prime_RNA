@@ -8,6 +8,46 @@ with the project lead's approval.
 
 Entry format: a dated heading, a status line, the decision, and the reason.
 
+## 2026-12-01: The methods document checked against the code, claim by claim
+
+Status: accepted (project lead, asking for a full audit in which everything is
+correct and backed by code or evidence)
+
+Six audits each took one part of `docs/methods.html`, one of them every
+citation and reference, and checked each claim against the code, the schema,
+the test log, this log, or the cited source: 826 ledger entries, a few claims
+checked by two audits. All 45 references were checked against CrossRef or
+PubMed. Of the entries, 7 were wrong, 72 imprecise, and 2 unsupported, a few
+found by two audits. Each was verified before it was corrected, and an
+overseer review then checked the corrections and spot-checked 32 claims the
+audits had passed. Two corrections were also made outside the methods
+document: how far a stabilized gene's p-values and precision move with the
+seed, in the README and the design, and what losing a middle PAC does to
+the distal share, in the column guide. Among the corrections:
+- **Statistics.** Check S5 shows that scaling a gene's counts barely moves its
+  fitted usage and calls, not that the test statistic is unchanged. DRIMSeq
+  accepts fractional counts; only the bootstrap needs integer gene totals.
+  Stabilized genes' p-values move by orders of magnitude with the seed, but
+  their precision only severalfold (7-fold on the fixture).
+- **Workflow.** The R packages load alongside alignment preparation, not
+  before any alignment is read, and condition labels enter discovery in two
+  places, as the 2026-09-28 entry asks the docs to say.
+- **Citations.** Each now supports only what its source says, as the
+  2026-09-30 citation audit had them.
+
+**Evidence recorded here.** The motif-preference text says that with about ten
+rows, limma's moderated test ranges from close to an ordinary t-test to
+complete pooling. With limma 3.66.0 on a 4-against-4 design, 2,000 simulated
+fits per setting:
+- 11 rows of equal variance gave an infinite prior df in 58% of fits (median
+  total df 66, against 6 residual df);
+- 4 such rows did so in 65% of fits;
+- 11 rows whose variances differ (log-sd 0.7) gave a prior df below 2 in 57%
+  of fits (median total df 7.9).
+
+Reason: the methods document is the peer-review description of the pipeline,
+so every statement in it has to be traceable to code or recorded evidence.
+
 ## 2026-12-01: A lighter README, `--help`, and report captions
 
 Status: accepted (project lead, choosing items 1.1, 1.2, and 1.4 of an external review)

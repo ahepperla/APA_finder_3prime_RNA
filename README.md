@@ -445,8 +445,9 @@ annotated ones calibration uses.
 - **Genes with a group without reads.** A gene with a PAC that has no reads in
   some group is refitted `dm_zero_sensitivity_repeats` times with small seeded
   values in place of its zeros, which never appear in any table. With another
-  seed, such a gene's precision and p-values can move by orders of magnitude
-  while its change in PAU barely moves, so read them alongside `model_status`
+  seed, such a gene's p-values can move by orders of magnitude and its
+  precision severalfold, while its change in PAU barely moves, so read them
+  alongside `model_status`
   (`fitted_with_zero_count_stabilization`). A PAC whose refits disagree is
   flagged `zero_boundary_unstable` and gets no confirmed call.
 - **Intervals.** A parametric bootstrap gives a 95% interval for the change in

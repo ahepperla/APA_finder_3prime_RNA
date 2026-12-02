@@ -1102,9 +1102,10 @@ family:
    medians of the repeats: proportions, precision, and likelihood ratios, with
    p-values from the median likelihood ratio. A gene needs at least 80 percent
    of repeats to succeed. The seeded values decide how far a stabilized gene's
-   precision and p-values move: with another seed they can move by orders of
-   magnitude while its delta PAU barely moves (2026-09-27 decision), so the
-   README says to read them alongside `model_status`.
+   precision and p-values move: with another seed its p-values can move by
+   orders of magnitude and its precision severalfold, while its delta PAU
+   barely moves (2026-09-27 decision), so the README says to read them
+   alongside `model_status`.
 6. Record that stabilization was used (`model_status`
    `fitted_with_zero_count_stabilization`; an unstabilized fit is `fitted`).
    Never write the perturbed values to a count or PAU output.

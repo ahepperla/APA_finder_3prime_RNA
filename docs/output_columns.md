@@ -911,8 +911,8 @@ How `apa_pattern` is decided, with T the apa_pattern_min_change (default 0.1):
 - **Changes only past the end.** Usage that moves only among PACs past the gene's end
   leaves delta_downstream_share unchanged, so the gene is `unclassified_change`; its calls
   and shift still show the change.
-- **A lost middle PAC.** With three or more PACs in a last exon, losing a middle one raises
-  the distal share, so the gene reads as `utr_lengthening`.
+- **A lost middle PAC.** With three or more PACs in a last exon, losing a middle one can
+  raise the distal share, so the gene can read as `utr_lengthening`.
 - **Other last exons.** A PAC just past a last exon that is not the gene's 3'-most is
   `intron`. Genes annotated without transcript IDs have only their 3'-most exon as a
   terminal exon, so they cannot show `alternative_last_exon`.
