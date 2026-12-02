@@ -8,6 +8,23 @@ with the project lead's approval.
 
 Entry format: a dated heading, a status line, the decision, and the reason.
 
+## 2026-12-02: Ambiguous fragments are reported per sample
+
+Status: accepted (project lead, choosing to correct the design rather than the
+code)
+
+The design asked for proximal-tag ambiguous counts by gene and sample, but the
+code reports them per sample only, as `ambiguous_fragments` in
+`qc/SAMPLE.quantification.tsv`, where they also count as unassigned. The
+design now says so, and no per-gene count is added. In the same pass, the
+design's S7 rates for null genes that kept a borderline PAC, "about 6.5%
+against 3.7%", a figure recorded nowhere, were replaced with the per-seed
+rates and the stratified check of the 2026-10-01 entry "The usage filter
+counts samples across the family".
+
+Reason: nothing reads ambiguous counts by gene, and each sample's total
+already shows how much of its evidence ambiguity costs.
+
 ## 2026-12-01: The methods document checked against the code, claim by claim
 
 Status: accepted (project lead, asking for a full audit in which everything is

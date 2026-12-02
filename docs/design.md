@@ -852,8 +852,9 @@ already been merged into one PAC resolution group. When regions for distinct,
 resolvable PACs overlap, assign an observation to the maximum-likelihood PAC
 only when its likelihood is at least
 `proximal_assignment_likelihood_ratio` times the next-best likelihood;
-otherwise mark it ambiguous. Keep final statistical counts as integers and
-report ambiguous counts by gene and sample.
+otherwise mark it ambiguous. Keep final statistical counts as integers, and
+report ambiguous fragments per sample, not per gene: `ambiguous_fragments`
+in `qc/SAMPLE.quantification.tsv`, where they also count as unassigned.
 
 For gene \(g\), PAC \(p\), and sample \(s\):
 
@@ -936,11 +937,12 @@ of them.
   - null genes keeping a borderline PAC were called about as often as other
     null genes, 1.0% against 0.8%.
 
-  Null genes that kept the borderline PAC had p <= 0.05 a little more often
-  than those that dropped it, about 6.5% against 3.7%. That is composition,
-  not selection: the filter keeps fewer of the deep, precise genes, whose
-  null p-values are rarely small. Within each depth and precision stratum
-  the two groups' rates agree.
+  Null genes that kept the borderline PAC had gene p <= 0.05 more often than
+  those that dropped it, 4% to 9% against 1% to 6% per seed. That is
+  composition, not selection: the filter keeps fewer of the deep, precise
+  genes, whose null p-values are rarely small. Within each depth and
+  precision stratum the two groups' rates agree (Mantel-Haenszel common odds
+  ratio 0.75 to 1.60, p 0.55 to 0.97, seeds 11 to 13).
 
 Record, for every PAC and family, whether it was tested and why not, in
 `statistics/FAMILY.statistical_filtering.tsv.gz`; PACs without a gene or with
